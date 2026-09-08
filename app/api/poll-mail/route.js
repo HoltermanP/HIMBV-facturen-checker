@@ -6,6 +6,8 @@ import { runMatching } from '../../../lib/match.js';
 import { classifyByRules } from '../../../lib/db.js';
 
 export const runtime = 'nodejs';
+// Vercel: standaard 10 s is te kort voor OCR + SMTP + IMAP per bestand.
+export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 

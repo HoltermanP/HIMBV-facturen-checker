@@ -56,6 +56,14 @@ export default function Home() {
         return;
       }
 
+      if (res.status === 504 || res.status === 408) {
+        markPending(pending, {
+          status: 'fout',
+          error: 'time-out op de server; probeer minder bestanden tegelijk',
+        });
+        return;
+      }
+
       const data = await res.json().catch(() => ({}));
       const results = data.results || [];
 

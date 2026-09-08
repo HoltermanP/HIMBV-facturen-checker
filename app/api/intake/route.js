@@ -5,6 +5,8 @@ import { runMatching } from '../../../lib/match.js';
 import { classifyByRules } from '../../../lib/db.js';
 
 export const runtime = 'nodejs';
+// Vercel: standaard 10 s is te kort voor OCR + SMTP + IMAP per bestand.
+export const maxDuration = 60;
 export const fetchCache = 'force-no-store';
 
 export async function POST(req) {
@@ -30,39 +32,10 @@ export async function POST(req) {
   // mode=register -> alleen OCR + registreren (niet opnieuw naar Basecone sturen).
   const skipSend = form.get('mode') === 'register';
 
-  const results = [];
-  let anyFail = false;
-
-  for (const file of files) {
-    const filename = file.name || 'upload';
-    try {
-      const buf = Buffer.from(await file.arrayBuffer());
-      const contentType = file.type || 'application/octet-stream';
-
-      const reason = processableReason(contentType, buf.length, filename, UPLOAD_MIN_BYTES);
-      if (reason) {
-        anyFail = true;
-        results.push({ filename, status: 'skipped', reason, vendor: null, amount: null, doc_date: null });
-        continue;
-      }
-
-      // Handmatige upload heeft geen message_id -> altijd registreren.
-      const r = await processAttachment({
-        base64: buf.toString('base64'),
-        contentType,
-        filename,
-        note: null,
-        messageId: null,
-        fromAddress: null,
-        source: 'foto',
-        skipSend,
-      });
-      results.push(r);
-    } catch (err) {
-      anyFail = true;
-      results.push({ filename, status: 'error', error: String(err.message || err), vendor: null, amount: null, doc_date: null });
-    }
-  }
+  // Parallel verwerken: OCR, SMTP en IMAP zijn per bestand seconden werk;
+  // na elkaar loopt dat bij meerdere bestanden tegen de Vercel-limiet aan.
+  const results = await Promise.all(files.map((file) => processOne(file, skipSend)));
+  const anyFail = results.some((r) => !['sent', 'registered'].includes(r.status));
 
   // Na het verwerken meteen proberen te koppelen aan bestaande banktransacties.
   if (results.some((r) => r.status === 'sent' || r.status === 'registered')) {
@@ -78,6 +51,33 @@ export async function POST(req) {
   const okStatuses = ['sent', 'registered'];
   const status = anyFail && results.some((r) => okStatuses.includes(r.status)) ? 207 : anyFail ? 502 : 200;
   return json({ status: status === 200 ? 'ok' : 'partial', results }, status);
+}
+
+async function processOne(file, skipSend) {
+  const filename = file.name || 'upload';
+  try {
+    const buf = Buffer.from(await file.arrayBuffer());
+    const contentType = file.type || 'application/octet-stream';
+
+    const reason = processableReason(contentType, buf.length, filename, UPLOAD_MIN_BYTES);
+    if (reason) {
+      return { filename, status: 'skipped', reason, vendor: null, amount: null, doc_date: null };
+    }
+
+    // Handmatige upload heeft geen message_id -> altijd registreren.
+    return await processAttachment({
+      base64: buf.toString('base64'),
+      contentType,
+      filename,
+      note: null,
+      messageId: null,
+      fromAddress: null,
+      source: 'foto',
+      skipSend,
+    });
+  } catch (err) {
+    return { filename, status: 'error', error: String(err.message || err), vendor: null, amount: null, doc_date: null };
+  }
 }
 
 function json(body, status = 200) {
