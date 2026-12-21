@@ -33,6 +33,23 @@ export default function Inkoop() {
     else setNotice(j.updated > 1 ? `${j.updated} facturen van deze leverancier zijn aangepast.` : null);
     await load();
   }
+  // Bestanden alsnog aan documenten zonder bestand hangen (op bestandsnaam, anders op bedrag + datum).
+  async function attachFiles(files) {
+    if (!files?.length) return;
+    let ok = 0; const miss = [];
+    setNotice(`Bezig met ${files.length} bestand(en)…`);
+    for (const f of files) {
+      const fd = new FormData(); fd.append('file', f);
+      try {
+        const res = await fetch('/api/documents', { method: 'POST', headers: { authorization: `Bearer ${secret}` }, body: fd });
+        const j = await res.json().catch(() => ({}));
+        const r = j.results?.[0];
+        if (r?.status === 'attached') ok++; else miss.push(`${f.name}: ${r?.reason || r?.error || j.error || res.status}`);
+      } catch (e) { miss.push(`${f.name}: ${String(e.message || e)}`); }
+    }
+    setNotice(`${ok} bestand(en) gekoppeld.${miss.length ? ` Niet gekoppeld: ${miss.join(' | ')}` : ''}`);
+    await load();
+  }
   async function assign(d, patch) {
     const body = { id: d.id, entity_id: d.entity_id, category: d.category, doc_kind: d.doc_kind, remember: true, ...patch };
     const res = await fetch('/api/inkoop', { method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -61,6 +78,7 @@ export default function Inkoop() {
         <>
           <div className="card" style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
             <select value={year} onChange={(e) => setYear(e.target.value)} className="btn btn-outline">{[0, 1, 2].map((i) => String(new Date().getFullYear() - i)).map((y) => <option key={y}>{y}</option>)}</select>
+            <label className="btn btn-outline" style={{ cursor: 'pointer' }} title="Voor documenten zonder bewaard bestand: kies de pdf's/foto's, de app hangt ze aan de juiste factuur">Bestanden aanvullen<input type="file" multiple accept="application/pdf,image/*" style={{ display: 'none' }} onChange={(e) => { attachFiles([...e.target.files]); e.target.value = ''; }} /></label>
             <label style={{ fontSize: 14 }}><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> Alleen te boeken ({counts['te-boeken'] || 0})</label>
             <span style={{ fontSize: 13, color: '#667085' }}>aan bank gekoppeld: {counts.bank || 0} · open crediteur: {counts.crediteur || 0} · niet boeken: {counts['niet-boeken'] || 0}</span>
           </div>
@@ -74,7 +92,7 @@ export default function Inkoop() {
                   return (
                     <tr key={d.id}>
                       <td className="nowrap">{dmy(d.doc_date)}</td>
-                      <td className="wrap" style={{ cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}><div style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'underline' }}>{d.vendor || 'Onbekend'}</div><div style={{ fontSize: 12.5, color: '#667085' }}>{d.invoice_number || d.attachment_name}</div></td>
+                      <td className="wrap" style={{ cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}><div style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'underline' }}>{d.vendor || 'Onbekend'}</div><div style={{ fontSize: 12.5, color: '#667085' }}>{d.invoice_number || d.attachment_name}{!d.has_file && <span style={{ color: '#b42318' }}> · geen bestand</span>}</div></td>
                       <td className="num-cell">{eur(d.amount)}</td>
                       <td><span className={`badge ${st[0]}`}>{st[1]}</span></td>
                       <td>{d.matched ? <span>{data.entities.find((e) => String(e.id) === String(d.effective_entity))?.name || '—'}</span> : (
