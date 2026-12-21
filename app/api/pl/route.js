@@ -2,10 +2,11 @@
 //   GET  /api/pl?account=&year=   account: '' = totaal, '__none__' = zonder rekening, anders de rekening
 //   POST /api/pl { action:'category', id, category }   rubriek van een boeking (leert per tegenpartij)
 //   POST /api/pl { action:'label', account, label }    naam van een rekening
-import { bankAccounts, transactionYears, plTransactions, setCategory, setAccountLabel } from '../../../lib/db.js';
+import { bankAccounts, transactionYears, plTransactions, setCategory, setAccountLabel, expectedItems, addExpected, deleteExpected } from '../../../lib/db.js';
 import { autoCategorize, approveSuggestion } from '../../../lib/autocat.js';
 import { buildPL, netOf } from '../../../lib/pl.js';
 import { vpbForecast, btwForecast } from '../../../lib/tax.js';
+import { computeExpected } from '../../../lib/expected.js';
 import { CATEGORIES, CATEGORY_BY_KEY } from '../../../lib/categories.js';
 
 export const runtime = 'nodejs';
@@ -39,13 +40,18 @@ export async function GET(req) {
 
   const pl = buildPL(rows);
   const cutoff = rows.reduce((m, r) => (r.tx_date > m ? r.tx_date : m), `${year}-01-01`);
+  // Verwachte boekingen: tellen alleen mee voor de gekozen rekening en zolang ze na de laatste bankboeking liggen.
+  const expectedAll = (await expectedItems(year)).map(computeExpected);
+  const accOk = (e) => !account || !e.account || e.account === account;
+  const expectedOpen = expectedAll.filter((e) => accOk(e) && e.exp_date > cutoff);
   return json({
+    expected: expectedAll.map((e) => ({ ...e, open: accOk(e) && e.exp_date > cutoff })),
     accounts, years, year, account,
     categories: CATEGORIES,
     pl,
     tax: {
-      vpb: vpbForecast({ year, cutoff, resultYtd: pl.result.total, rows }),
-      btw: btwForecast({ year, cutoff, rows }),
+      vpb: vpbForecast({ year, cutoff, resultYtd: pl.result.total, revenueYtd: pl.revenue.total, costYtd: pl.cost.total, rows, expected: expectedOpen }),
+      btw: btwForecast({ year, cutoff, rows, expected: expectedOpen }),
     },
     transactions,
   });
@@ -62,6 +68,19 @@ export async function POST(req) {
     if (!Number.isInteger(id) || (category && !CATEGORY_BY_KEY[category])) return json({ error: 'ongeldige id of rubriek' }, 400);
     const extra = body.approve === true ? await approveSuggestion(id) : await setCategory(id, category, body.propagate === true);
     return json({ status: 'ok', extra });
+  }
+  if (body.action === 'expected_add') {
+    const b = body;
+    const ok = /^\d{4}-\d{2}-\d{2}$/.test(b.exp_date || '') && b.label && Number(b.amount) > 0
+      && ['in', 'out'].includes(b.direction) && CATEGORY_BY_KEY[b.category] && ['excl', 'incl', 'none'].includes(b.vat_mode);
+    if (!ok) return json({ error: 'ongeldige invoer' }, 400);
+    const id = await addExpected({ exp_date: b.exp_date, label: String(b.label).slice(0, 80), amount: Number(b.amount),
+      direction: b.direction, category: b.category, vat_mode: b.vat_mode, vat_rate: Number(b.vat_rate ?? 21), account: b.account || null });
+    return json({ status: 'ok', id });
+  }
+  if (body.action === 'expected_delete') {
+    await deleteExpected(Number(body.id));
+    return json({ status: 'ok' });
   }
   if (body.action === 'autocat') {
     return json({ status: 'ok', ...(await autoCategorize()) });

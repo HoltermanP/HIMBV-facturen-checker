@@ -18,6 +18,12 @@ export async function POST(req) {
   await sql`create index if not exists transactions_account_idx on transactions (account)`;
   await sql`create table if not exists category_rules (key text primary key, category text not null)`;
   await sql`create table if not exists bank_accounts (account text primary key, label text)`;
+  await sql`create table if not exists expected_items (
+    id bigint generated always as identity primary key,
+    exp_date date not null, label text not null, amount numeric(12,2) not null,
+    direction text not null, category text not null, vat_mode text not null default 'excl',
+    vat_rate numeric(4,1) not null default 21, account text,
+    created_at timestamptz not null default now())`;
   // ?cleanup=rules: indelingen die door de eerdere (te grove) tegenpartij-regel zijn gezet terugdraaien
   // voor tegenpartijen met grote of gemengde (af én bij) boekingen; handmatige keuzes blijven staan.
   let cleared = null;

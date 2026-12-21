@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 const eur = (n) => (n == null ? '' : Number(n).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const cell = (n) => (n === 0 ? '–' : eur(n));
+const fld = { padding: '8px 10px', borderRadius: 8, border: '1px solid #d0d5dd' };
 const dmy = (d) => String(d).slice(0, 10).split('-').reverse().join('-');
 
 // W&V per bankrekening (kasstelsel, excl. btw) met inline indelen van boekingen.
@@ -17,6 +18,7 @@ export default function WV() {
   const [propagate, setPropagate] = useState(false);
   const [notice, setNotice] = useState(null);
   const [open, setOpen] = useState({}); // uitgeklapte rubrieken
+  const [exp, setExp] = useState({ exp_date: '', label: '', amount: '', direction: 'in', category: 'omzet', vat_mode: 'excl', vat_rate: 21 });
 
   useEffect(() => { setSecret(localStorage.getItem('INTAKE_SECRET') || ''); }, []);
   useEffect(() => { if (secret) load(); /* eslint-disable-next-line */ }, [secret, account, year]);
@@ -204,9 +206,46 @@ export default function WV() {
             const box = { flex: '1 1 150px', padding: '10px 12px', borderRadius: 10, background: '#f9fafb', border: '1px solid #eaecf0' };
             return (
               <>
+                <h2 style={{ fontSize: 18, marginTop: 32 }}>Verwachte boekingen {data.year}</h2>
+                <p className="subtitle" style={{ marginBottom: 10 }}>
+                  Nog niet in het afschrift: een factuur die nog betaald wordt, een voorschot dat nog wordt afgeboekt. Ze tellen mee in de vpb- en btw-prognose tot je een afschrift uploadt dat voorbij hun datum loopt; daarna staat de echte boeking erin en vervalt de verwachting.
+                </p>
+                <div className="table-wrap">
+                  <table className="tbl">
+                    <thead><tr><th>Datum</th><th>Omschrijving</th><th>Rubriek</th><th style={{ textAlign: 'right' }}>Excl. btw</th><th style={{ textAlign: 'right' }}>Btw</th><th style={{ textAlign: 'right' }}>Bank</th><th></th></tr></thead>
+                    <tbody>
+                      {(data.expected || []).length === 0 && <tr><td colSpan={7} style={{ color: '#667085' }}>Geen verwachte boekingen.</td></tr>}
+                      {(data.expected || []).map((e) => (
+                        <tr key={e.id} style={{ opacity: e.open ? 1 : 0.5 }}>
+                          <td className="nowrap">{dmy(e.exp_date)}</td>
+                          <td className="wrap">{e.label} {!e.open && <span className="badge gray">telt niet mee (afschrift loopt erlangs)</span>}</td>
+                          <td className="wrap">{data.categories.find((c) => c.key === e.category)?.label}</td>
+                          <td className="num-cell">{e.direction === 'in' ? '' : '− '}{eur(e.net)}</td>
+                          <td className="num-cell">{cell(e.vat)}</td>
+                          <td className="num-cell">{e.direction === 'in' ? '' : '− '}{eur(e.gross)}</td>
+                          <td><button className="btn btn-outline btn-sm" onClick={() => post({ action: 'expected_delete', id: e.id })}>✕</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <form className="card" style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
+                  onSubmit={(ev) => { ev.preventDefault(); post({ action: 'expected_add', ...exp, amount: Number(String(exp.amount).replace(',', '.')), vat_rate: Number(exp.vat_rate), account: account && account !== '__none__' ? account : null }).then(() => setExp({ ...exp, label: '', amount: '' })); }}>
+                  <input type="date" required value={exp.exp_date} onChange={(e) => setExp({ ...exp, exp_date: e.target.value })} style={fld} />
+                  <input required placeholder="Omschrijving (bv. STAR factuur dec)" value={exp.label} onChange={(e) => setExp({ ...exp, label: e.target.value })} style={{ ...fld, minWidth: 220 }} />
+                  <select value={exp.direction} onChange={(e) => setExp({ ...exp, direction: e.target.value })} style={fld}><option value="in">Bijschrijving</option><option value="out">Afschrijving</option></select>
+                  <select value={exp.category} onChange={(e) => setExp({ ...exp, category: e.target.value })} style={fld}>
+                    {data.categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                  </select>
+                  <input required inputMode="decimal" placeholder="Bedrag" value={exp.amount} onChange={(e) => setExp({ ...exp, amount: e.target.value })} style={{ ...fld, width: 110 }} />
+                  <select value={exp.vat_mode} onChange={(e) => setExp({ ...exp, vat_mode: e.target.value })} style={fld}><option value="excl">excl. btw</option><option value="incl">incl. btw</option><option value="none">geen btw</option></select>
+                  {exp.vat_mode !== 'none' && <select value={exp.vat_rate} onChange={(e) => setExp({ ...exp, vat_rate: e.target.value })} style={fld}><option value={21}>21%</option><option value={9}>9%</option><option value={0}>0%</option></select>}
+                  <button className="btn btn-primary btn-sm" type="submit">Toevoegen</button>
+                </form>
+
                 <h2 style={{ fontSize: 18, marginTop: 32 }}>Vennootschapsbelasting {data.year}</h2>
                 <p className="subtitle" style={{ marginBottom: 10 }}>
-                  Indicatie op basis van het resultaat tot {dmy(v.cutoff)} ({v.daysElapsed} van {v.daysInYear} dagen), doorgetrokken naar het hele jaar.
+                  Indicatie op basis van de boekingen tot {dmy(v.cutoff)} ({v.daysElapsed} van {v.daysInYear} dagen): kosten worden doorgetrokken naar het hele jaar, opbrengsten niet (voeg verwachte facturen toe onder Verwachte boekingen).
                   Tarief 19% tot € 200.000 en 25,8% daarboven; zonder fiscale correcties of verliesverrekening.
                   {account === '' && ' Kies hierboven de rekening van de BV: bij "Totaal" tellen interne boekingen tussen BV\'s niet mee, maar de winsten worden wel opgeteld.'}
                 </p>
@@ -214,7 +253,7 @@ export default function WV() {
                   <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Resultaat tot nu</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.resultYtd)}</div></div>
                   <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Verwachte winst hele jaar</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.profitYear)}</div></div>
                   <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Verwachte vpb hele jaar</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.vpbYear)}</div></div>
-                  <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Voorschot betaald</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.voorschotPaid)}</div></div>
+                  <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Voorschot betaald{v.voorschotExpected > 0 ? ' + verwacht' : ''}</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.voorschotTotal)}</div></div>
                   <div style={{ ...box, background: v.difference > 0 ? '#fffaeb' : '#ecfdf3', borderColor: v.difference > 0 ? '#fedf89' : '#abefc6' }}>
                     <div style={{ fontSize: 12.5, color: '#667085' }}>{v.difference > 0 ? 'Nog bij te betalen' : 'Terug te ontvangen'}</div>
                     <div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(Math.abs(v.difference))}</div>
@@ -223,12 +262,15 @@ export default function WV() {
                 <div className="table-wrap" style={{ marginTop: 12 }}>
                   <table className="tbl">
                     <tbody>
-                      <tr><td>Winst tot {dmy(v.cutoff)}</td><td className="num-cell">{eur(v.resultYtd)}</td></tr>
-                      <tr><td>Doorgetrokken naar 12 maanden (× {String(v.factor).replace('.', ',')})</td><td className="num-cell">{eur(v.profitYear)}</td></tr>
+                      <tr><td>Opbrengsten tot {dmy(v.cutoff)} (niet doorgetrokken)</td><td className="num-cell">{eur(v.revenueYtd)}</td></tr>
+                      <tr><td>Kosten tot {dmy(v.cutoff)}, doorgetrokken naar 12 maanden (× {String(v.factor).replace('.', ',')})</td><td className="num-cell">− {eur(v.costYear)}</td></tr>
+                      <tr><td>Verwachte boekingen (zie hieronder), saldo resultaat</td><td className="num-cell">{eur(v.expectedPl)}</td></tr>
+                      <tr><td style={{ fontWeight: 600 }}>Verwachte winst {data.year}</td><td className="num-cell">{eur(v.profitYear)}</td></tr>
                       <tr><td style={{ paddingLeft: 28 }}>19% over € {eur(v.low)}</td><td className="num-cell">{eur(v.low * 0.19)}</td></tr>
                       <tr><td style={{ paddingLeft: 28 }}>25,8% over € {eur(v.high)}</td><td className="num-cell">{eur(v.high * 0.258)}</td></tr>
                       <tr><td style={{ fontWeight: 700 }}>Verwachte vpb {data.year}</td><td className="num-cell">{eur(v.vpbYear)}</td></tr>
                       <tr><td>Betaalde voorschotten {data.year} ({v.voorschot.length}×)</td><td className="num-cell">− {eur(v.voorschotPaid)}</td></tr>
+                      {v.voorschotExpected > 0 && <tr><td>Nog te betalen voorschot (verwacht)</td><td className="num-cell">− {eur(v.voorschotExpected)}</td></tr>}
                       <tr className="row-suggested"><td style={{ fontWeight: 700 }}>{v.difference > 0 ? 'Nog bij te betalen' : 'Terug te ontvangen'}</td><td className="num-cell">{eur(Math.abs(v.difference))}</td></tr>
                     </tbody>
                   </table>
@@ -245,7 +287,7 @@ export default function WV() {
 
                 <h2 style={{ fontSize: 18, marginTop: 32 }}>Btw per kwartaal {data.year}</h2>
                 <p className="subtitle" style={{ marginBottom: 10 }}>
-                  Af te dragen btw (verkoop) min voorbelasting, berekend uit de bankboekingen (echte btw van gekoppelde bonnen, anders 21% geschat). Een lopend kwartaal wordt doorgetrokken tot het einde; een kwartaal zonder boekingen is het gemiddelde van de voorgaande.
+                  Af te dragen btw (verkoop) min voorbelasting, berekend uit de bankboekingen (echte btw van gekoppelde bonnen, anders 21% geschat). Bij een lopend kwartaal wordt de voorbelasting doorgetrokken tot het einde en komen verwachte boekingen erbij; een kwartaal zonder boekingen is het gemiddelde van de voorgaande.
                 </p>
                 <div className="table-wrap">
                   <table className="tbl">

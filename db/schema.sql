@@ -81,3 +81,15 @@ create table if not exists bank_accounts (
   account text primary key,
   label   text
 );
+
+-- Verwachte boekingen voor de vpb-/btw-prognose (vervallen zodra de bankdata voorbij hun datum loopt).
+create table if not exists expected_items (
+  id bigint generated always as identity primary key,
+  exp_date date not null, label text not null, amount numeric(12,2) not null,
+  direction text not null,            -- 'in' | 'out'
+  category text not null,             -- W&V-rubriek
+  vat_mode text not null default 'excl',  -- 'excl' | 'incl' | 'none'
+  vat_rate numeric(4,1) not null default 21,
+  account text,                       -- null = alle rekeningen
+  created_at timestamptz not null default now()
+);
