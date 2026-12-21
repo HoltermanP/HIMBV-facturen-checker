@@ -5,6 +5,7 @@
 import { bankAccounts, transactionYears, plTransactions, setCategory, setAccountLabel } from '../../../lib/db.js';
 import { autoCategorize, approveSuggestion } from '../../../lib/autocat.js';
 import { buildPL, netOf } from '../../../lib/pl.js';
+import { vpbForecast, btwForecast } from '../../../lib/tax.js';
 import { CATEGORIES, CATEGORY_BY_KEY } from '../../../lib/categories.js';
 
 export const runtime = 'nodejs';
@@ -36,10 +37,16 @@ export async function GET(req) {
     };
   });
 
+  const pl = buildPL(rows);
+  const cutoff = rows.reduce((m, r) => (r.tx_date > m ? r.tx_date : m), `${year}-01-01`);
   return json({
     accounts, years, year, account,
     categories: CATEGORIES,
-    pl: buildPL(rows),
+    pl,
+    tax: {
+      vpb: vpbForecast({ year, cutoff, resultYtd: pl.result.total, rows }),
+      btw: btwForecast({ year, cutoff, rows }),
+    },
     transactions,
   });
 }

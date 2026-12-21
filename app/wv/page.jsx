@@ -197,6 +197,78 @@ export default function WV() {
               Bij {pl.estimatedRows} boekingen is de btw geschat (21%) omdat er geen bon aan gekoppeld is.
             </p>
           )}
+          {data.tax && (() => {
+            const v = data.tax.vpb;
+            const b = data.tax.btw;
+            const stat = { actueel: ['green', 'afgesloten'], lopend: ['amber', 'lopend, geëxtrapoleerd'], prognose: ['blue', 'prognose'] };
+            const box = { flex: '1 1 150px', padding: '10px 12px', borderRadius: 10, background: '#f9fafb', border: '1px solid #eaecf0' };
+            return (
+              <>
+                <h2 style={{ fontSize: 18, marginTop: 32 }}>Vennootschapsbelasting {data.year}</h2>
+                <p className="subtitle" style={{ marginBottom: 10 }}>
+                  Indicatie op basis van het resultaat tot {dmy(v.cutoff)} ({v.daysElapsed} van {v.daysInYear} dagen), doorgetrokken naar het hele jaar.
+                  Tarief 19% tot € 200.000 en 25,8% daarboven; zonder fiscale correcties of verliesverrekening.
+                  {account === '' && ' Kies hierboven de rekening van de BV: bij "Totaal" tellen interne boekingen tussen BV\'s niet mee, maar de winsten worden wel opgeteld.'}
+                </p>
+                <div className="card" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Resultaat tot nu</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.resultYtd)}</div></div>
+                  <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Verwachte winst hele jaar</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.profitYear)}</div></div>
+                  <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Verwachte vpb hele jaar</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.vpbYear)}</div></div>
+                  <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Voorschot betaald</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.voorschotPaid)}</div></div>
+                  <div style={{ ...box, background: v.difference > 0 ? '#fffaeb' : '#ecfdf3', borderColor: v.difference > 0 ? '#fedf89' : '#abefc6' }}>
+                    <div style={{ fontSize: 12.5, color: '#667085' }}>{v.difference > 0 ? 'Nog bij te betalen' : 'Terug te ontvangen'}</div>
+                    <div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(Math.abs(v.difference))}</div>
+                  </div>
+                </div>
+                <div className="table-wrap" style={{ marginTop: 12 }}>
+                  <table className="tbl">
+                    <tbody>
+                      <tr><td>Winst tot {dmy(v.cutoff)}</td><td className="num-cell">{eur(v.resultYtd)}</td></tr>
+                      <tr><td>Doorgetrokken naar 12 maanden (× {String(v.factor).replace('.', ',')})</td><td className="num-cell">{eur(v.profitYear)}</td></tr>
+                      <tr><td style={{ paddingLeft: 28 }}>19% over € {eur(v.low)}</td><td className="num-cell">{eur(v.low * 0.19)}</td></tr>
+                      <tr><td style={{ paddingLeft: 28 }}>25,8% over € {eur(v.high)}</td><td className="num-cell">{eur(v.high * 0.258)}</td></tr>
+                      <tr><td style={{ fontWeight: 700 }}>Verwachte vpb {data.year}</td><td className="num-cell">{eur(v.vpbYear)}</td></tr>
+                      <tr><td>Betaalde voorschotten {data.year} ({v.voorschot.length}×)</td><td className="num-cell">− {eur(v.voorschotPaid)}</td></tr>
+                      <tr className="row-suggested"><td style={{ fontWeight: 700 }}>{v.difference > 0 ? 'Nog bij te betalen' : 'Terug te ontvangen'}</td><td className="num-cell">{eur(Math.abs(v.difference))}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                {(v.overig.length > 0 || v.reserved.length > 0) && (
+                  <p style={{ color: '#667085', fontSize: 13, marginTop: 8 }}>
+                    Niet meegeteld als voorschot:
+                    {v.overig.length > 0 && ` € ${eur(v.overigPaid)} betaald aan de Belastingdienst zonder jaartal in de omschrijving (${v.overig.map((o) => dmy(o.tx_date)).join(', ')}; bijv. een aanslag over een vorig jaar)`}
+                    {v.overig.length > 0 && v.reserved.length > 0 && ';'}
+                    {v.reserved.length > 0 && ` € ${eur(v.reservedPaid)} aan reserveringen op een eigen rekening (nog niet aan de Belastingdienst betaald)`}.
+                    Klopt dit niet? Pas de rubriek van die boekingen aan.
+                  </p>
+                )}
+
+                <h2 style={{ fontSize: 18, marginTop: 32 }}>Btw per kwartaal {data.year}</h2>
+                <p className="subtitle" style={{ marginBottom: 10 }}>
+                  Af te dragen btw (verkoop) min voorbelasting, berekend uit de bankboekingen (echte btw van gekoppelde bonnen, anders 21% geschat). Een lopend kwartaal wordt doorgetrokken tot het einde; een kwartaal zonder boekingen is het gemiddelde van de voorgaande.
+                </p>
+                <div className="table-wrap">
+                  <table className="tbl">
+                    <thead><tr><th></th>{b.quarters.map((x) => <th key={x.q} style={{ textAlign: 'right' }}>Q{x.q}</th>)}<th style={{ textAlign: 'right' }}>{data.year}</th></tr></thead>
+                    <tbody>
+                      <tr><td>Status</td>{b.quarters.map((x) => <td key={x.q} style={{ textAlign: 'right' }}><span className={`badge ${stat[x.status][0]}`}>{stat[x.status][1]}</span></td>)}<td /></tr>
+                      <tr><td>Btw over verkoop</td>{b.quarters.map((x) => <td key={x.q} className="num-cell">{eur(x.output)}</td>)}<td className="num-cell">{eur(b.totals.output)}</td></tr>
+                      <tr><td>Voorbelasting</td>{b.quarters.map((x) => <td key={x.q} className="num-cell">− {eur(x.input)}</td>)}<td className="num-cell">− {eur(b.totals.input)}</td></tr>
+                      <tr className="row-suggested"><td style={{ fontWeight: 700 }}>Te betalen btw (verwacht)</td>{b.quarters.map((x) => <td key={x.q} className="num-cell">{eur(x.balance)}</td>)}<td className="num-cell">{eur(b.totals.balance)}</td></tr>
+                      <tr><td>Reeds betaald aan Belastingdienst</td>{b.quarters.map((x) => <td key={x.q} className="num-cell">{cell(x.paid)}</td>)}<td className="num-cell">{cell(b.totals.paid)}</td></tr>
+                      <tr><td style={{ fontWeight: 700 }}>Nog te betalen / (terug)</td>{b.quarters.map((x) => <td key={x.q} className="num-cell" style={{ color: x.open < 0 ? '#027a48' : undefined }}>{x.open < 0 ? `(${eur(-x.open)})` : eur(x.open)}</td>)}<td className="num-cell">{eur(b.totals.balance - b.totals.paid)}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p style={{ color: '#667085', fontSize: 13, marginTop: 8 }}>
+                  Betalingen zijn aan het kwartaal gekoppeld op basis van de omschrijving (bijv. "t/m juni", "Q1") of anders de betaaldatum.
+                  {b.prevYearQ4Paid > 0 && ` De betaling over Q4 ${data.year - 1} (€ ${eur(b.prevYearQ4Paid)}) valt buiten deze tabel.`}
+                  {' '}De prognose volgt het kasstelsel: facturen die in een ander kwartaal zijn betaald dan gefactureerd leveren verschillen op met je aangifte.
+                </p>
+              </>
+            );
+          })()}
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 28 }}>
             <h2 style={{ fontSize: 18, margin: 0 }}>Boekingen indelen</h2>
             <button className="btn btn-outline btn-sm" onClick={() => post({ action: 'autocat' })}>Automatisch indelen</button>
