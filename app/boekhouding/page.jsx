@@ -6,7 +6,7 @@ const eur = (n) => (n == null ? '' : Number(n).toLocaleString('nl-NL', { minimum
 const cell = (n) => (!n ? '–' : eur(n));
 const dmy = (d) => String(d).slice(0, 10).split('-').reverse().join('-');
 const fld = { padding: '8px 10px', borderRadius: 8, border: '1px solid #d0d5dd' };
-const TABS = ['Balans', 'W&V', 'Btw-aangifte', 'Grootboek', 'Journaalposten', 'Afsluiting'];
+const TABS = ['Balans', 'W&V', 'Btw-aangifte', 'Grootboek', 'Kostenanalyse', 'Journaalposten', 'Afsluiting'];
 
 export default function Boekhouding() {
   const [secret, setSecret] = useState('');
@@ -18,11 +18,11 @@ export default function Boekhouding() {
   const [error, setError] = useState(null);
 
   useEffect(() => { setSecret(localStorage.getItem('INTAKE_SECRET') || ''); }, []);
-  useEffect(() => { if (secret) load(); /* eslint-disable-next-line */ }, [secret, entity, year, account]);
+  useEffect(() => { if (secret) load(); /* eslint-disable-next-line */ }, [secret, entity, year, account, tab === 'Kostenanalyse']);
 
   async function load() {
     try {
-      const q = new URLSearchParams({ entity, year, ...(account ? { account } : {}) });
+      const q = new URLSearchParams({ entity, year, ...(account ? { account } : {}), ...(tab === 'Kostenanalyse' ? { view: 'costs' } : {}) });
       const res = await fetch(`/api/books?${q}`, { headers: { authorization: `Bearer ${secret}` }, cache: 'no-store' });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) setError(d.error || `Laden faalde (${res.status})`); else { setData(d); setError(null); }
@@ -71,6 +71,7 @@ export default function Boekhouding() {
           {tab === 'W&V' && <PL d={data} />}
           {tab === 'Btw-aangifte' && <Vat d={data} />}
           {tab === 'Grootboek' && <Ledger d={data} account={account} setAccount={setAccount} />}
+          {tab === 'Kostenanalyse' && <Costs d={data} />}
           {tab === 'Journaalposten' && <Journal d={data} post={post} entity={entity} />}
           {tab === 'Afsluiting' && <Closing d={data} post={post} entity={entity} year={year} />}
         </>
@@ -258,6 +259,73 @@ function Closing({ d, post, entity, year }) {
             onClick={() => post({ action: closed ? 'reopen' : 'close', entity_id: Number(entity), period: p })}>{closed ? '🔒 ' : ''}{p}{closed ? ' (heropenen)' : ' afsluiten'}</button>;
         })}
       </div>
+    </>
+  );
+}
+
+// Kosten per cluster > leverancier > soort, met vinkjes; de som van de selectie staat bovenaan.
+function Costs({ d }) {
+  const [open, setOpen] = useState({});
+  const [sel, setSel] = useState({});
+  const [acct, setAcct] = useState('');
+  const [detail, setDetail] = useState(null);
+  const items = (d.costs || []).filter((x) => !acct || x.account === acct);
+  const tree = {};
+  for (const x of items) {
+    const c = (tree[x.cluster] ||= { total: 0, groups: {} });
+    const g = (c.groups[x.group] ||= { total: 0, types: {} });
+    const t = (g.types[x.type] ||= { total: 0, items: [] });
+    for (const o of [c, g, t]) o.total = Math.round((o.total + x.amount) * 100) / 100;
+    t.items.push(x);
+  }
+  const key = (...p) => p.join('›');
+  const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const leafTotals = [];
+  for (const [cn, c] of Object.entries(tree)) for (const [gn, g] of Object.entries(c.groups)) for (const [tn, t] of Object.entries(g.types)) leafTotals.push({ k: key(cn, gn, tn), cn, gn, tn, total: t.total, n: t.items.length });
+  const selected = leafTotals.filter((l) => sel[l.k]);
+  const selTotal = selected.reduce((s, l) => s + l.total, 0);
+  const leavesOf = (prefix) => leafTotals.filter((l) => l.k === prefix || l.k.startsWith(prefix + '›'));
+  const setBox = (prefix, on) => setSel((s) => { const n = { ...s }; for (const l of leavesOf(prefix)) n[l.k] = on; return n; });
+  const state = (prefix) => { const ls = leavesOf(prefix); const k = ls.filter((l) => sel[l.k]).length; return k === 0 ? false : k === ls.length ? true : 'mixed'; };
+  const Box = ({ prefix }) => <input type="checkbox" checked={state(prefix) === true} ref={(el) => { if (el) el.indeterminate = state(prefix) === 'mixed'; }} onChange={(e) => setBox(prefix, e.target.checked)} onClick={(e) => e.stopPropagation()} />;
+  const total = items.reduce((s, x) => s + x.amount, 0);
+  const accts = [...new Set((d.costs || []).map((x) => x.account))].sort();
+  const row = (pad, k, label, amount, extra, boxKey, bold) => (
+    <tr key={k} style={{ cursor: 'pointer', fontWeight: bold ? 600 : 400 }} onClick={() => toggle(k)}>
+      <td style={{ paddingLeft: pad }}><Box prefix={boxKey} /> <span style={{ marginLeft: 6 }}>{open[k] ? '▾' : '▸'} {label}</span></td>
+      <td className="num-cell">{extra}</td><td className="num-cell">{eur(amount)}</td>
+    </tr>
+  );
+  return (
+    <>
+      <div style={{ margin: '14px 0 8px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <select value={acct} onChange={(e) => setAcct(e.target.value)} className="btn btn-outline">
+          <option value="">Alle kostenrekeningen</option>
+          {accts.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+        <button className="btn btn-outline" onClick={() => setOpen(Object.fromEntries(Object.keys(tree).map((c) => [c, true])))}>Alles inklappen tot clusters</button>
+        <button className="btn btn-outline" onClick={() => setSel({})}>Selectie wissen</button>
+        <div style={{ marginLeft: 'auto', padding: '8px 14px', borderRadius: 8, background: '#eef4ff', fontWeight: 600 }}>
+          Selectie: {selected.length ? `${eur(selTotal)} (${selected.length} soorten)` : 'vink iets aan'} · Totaal: {eur(total)}
+        </div>
+      </div>
+      <div className="table-wrap"><table className="tbl"><thead><tr><th>Cluster › leverancier › soort</th><th style={{ textAlign: 'right' }}>Boekingen</th><th style={{ textAlign: 'right' }}>Bedrag excl. btw</th></tr></thead><tbody>
+        {Object.entries(tree).sort((a, b) => b[1].total - a[1].total).map(([cn, c]) => [
+          row(8, key(cn), cn, c.total, '', key(cn), true),
+          open[key(cn)] && Object.entries(c.groups).sort((a, b) => b[1].total - a[1].total).map(([gn, g]) => [
+            row(32, key(cn, gn), gn, g.total, '', key(cn, gn), true),
+            open[key(cn, gn)] && Object.entries(g.types).sort((a, b) => b[1].total - a[1].total).map(([tn, t]) => [
+              row(60, key(cn, gn, tn), tn, t.total, t.items.length, key(cn, gn, tn), false),
+              open[key(cn, gn, tn)] && [...t.items].sort((x, y) => (x.date < y.date ? 1 : -1)).map((x, i) => (
+                <tr key={key(cn, gn, tn) + i} style={{ fontSize: 13, color: '#475467' }}>
+                  <td style={{ paddingLeft: 90 }} className="wrap">{dmy(x.date)} · {x.desc}</td><td>{x.account} · {x.src}</td><td className="num-cell">{eur(x.amount)}</td>
+                </tr>)),
+            ]),
+          ]),
+        ])}
+        <tr className="row-suggested"><td style={{ fontWeight: 700 }}>Totaal kosten</td><td /><td className="num-cell">{eur(total)}</td></tr>
+      </tbody></table></div>
+      <p className="subtitle" style={{ marginTop: 8 }}>Klik op een regel om open te klappen. Bedragen zijn excl. btw, op factuurdatum (facturen) of bankdatum (pinbetalingen zonder factuur).</p>
     </>
   );
 }

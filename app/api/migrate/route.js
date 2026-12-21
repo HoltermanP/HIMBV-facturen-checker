@@ -43,6 +43,8 @@ export async function POST(req) {
   await sql`alter table transactions add column if not exists sales_invoice_id bigint`;
   await sql`alter table entities add column if not exists aliases text`;
   await sql`create table if not exists vendor_rules (key text primary key, entity_id int, category text not null)`;
+  await sql`alter table documents add column if not exists paid_by text`;
+  await sql`alter table vendor_rules add column if not exists paid_by text`;
   await sql`create table if not exists manual_entries (
   id bigint generated always as identity primary key,
   entity_id int not null references entities (id),

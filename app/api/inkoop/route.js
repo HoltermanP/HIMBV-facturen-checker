@@ -1,5 +1,5 @@
 // Inkoopfacturen: overzicht en toewijzing aan administratie + rubriek. Bearer-auth (INTAKE_SECRET of CRON_SECRET).
-import { inkoopDocuments, assignDocument, syncVendorRules, entities } from '../../../lib/db.js';
+import { inkoopDocuments, assignDocument, setPaidBy, syncVendorRules, entities } from '../../../lib/db.js';
 import { CATEGORIES, CATEGORY_BY_KEY } from '../../../lib/categories.js';
 
 export const runtime = 'nodejs';
@@ -33,6 +33,7 @@ export async function POST(req) {
   try { b = await req.json(); } catch { return json({ error: 'verwacht JSON' }, 400); }
   const id = Number(b.id);
   if (!Number.isInteger(id)) return json({ error: 'geef id' }, 400);
+  if (b.paid_by !== undefined && b.category === undefined) return json({ status: 'ok', updated: await setPaidBy(id, b.paid_by) });
   if (b.category && !CATEGORY_BY_KEY[b.category]) return json({ error: 'onbekende rubriek' }, 400);
   const more = await assignDocument(id, { entity_id: b.entity_id ? Number(b.entity_id) : null, category: b.category || null, doc_kind: b.doc_kind, remember: b.remember !== false });
   return json({ status: 'ok', more });

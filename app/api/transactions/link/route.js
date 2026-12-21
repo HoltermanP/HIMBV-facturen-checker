@@ -9,7 +9,7 @@ export const fetchCache = 'force-no-store';
 export async function POST(req) {
   const auth = req.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!process.env.INTAKE_SECRET || token !== process.env.INTAKE_SECRET) {
+  if (!token || (token !== process.env.INTAKE_SECRET && token !== process.env.CRON_SECRET)) {
     return json({ error: 'unauthorized' }, 401);
   }
 

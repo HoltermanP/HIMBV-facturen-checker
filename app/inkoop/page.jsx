@@ -25,6 +25,13 @@ export default function Inkoop() {
       if (!res.ok) setError(d.error || `Laden faalde (${res.status})`); else { setData(d); setError(null); }
     } catch (e) { setError(String(e.message || e)); }
   }
+  async function setPaid(d, v) {
+    const res = await fetch('/api/inkoop', { method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: d.id, paid_by: v || null }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) setError(j.error || `Opslaan faalde (${res.status})`);
+    else setNotice(j.updated > 1 ? `${j.updated} facturen van deze leverancier zijn aangepast.` : null);
+    await load();
+  }
   async function assign(d, patch) {
     const body = { id: d.id, entity_id: d.entity_id, category: d.category, doc_kind: d.doc_kind, remember: true, ...patch };
     const res = await fetch('/api/inkoop', { method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -58,9 +65,9 @@ export default function Inkoop() {
           </div>
           <div className="table-wrap" style={{ marginTop: 14 }}>
             <table className="tbl">
-              <thead><tr><th>Datum</th><th>Leverancier</th><th style={{ textAlign: 'right' }}>Bedrag</th><th>Status</th><th>Administratie</th><th>Rubriek</th></tr></thead>
+              <thead><tr><th>Datum</th><th>Leverancier</th><th style={{ textAlign: 'right' }}>Bedrag</th><th>Status</th><th>Administratie</th><th>Rubriek</th><th>Betaald</th></tr></thead>
               <tbody>
-                {docs.length === 0 && <tr><td colSpan={6} style={{ color: '#667085' }}>Niets te boeken.</td></tr>}
+                {docs.length === 0 && <tr><td colSpan={7} style={{ color: '#667085' }}>Niets te boeken.</td></tr>}
                 {docs.map((d) => {
                   const st = STATUS[d.status];
                   return (
@@ -78,6 +85,9 @@ export default function Inkoop() {
                           <option value="">— kies —</option>
                           {data.categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                           <option value="__overig">Niet boeken (geen factuur)</option></select>)}</td>
+                      <td>{d.matched || d.doc_kind === 'overig' ? <span style={{ color: '#667085' }}>bank</span> : (
+                        <select value={d.paid_by || ''} style={sel} onChange={(e) => setPaid(d, e.target.value)}>
+                          <option value="">Nog open (crediteur)</option><option value="prive">Privé betaald</option></select>)}</td>
                     </tr>
                   );
                 })}

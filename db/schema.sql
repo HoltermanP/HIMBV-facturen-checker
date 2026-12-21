@@ -111,6 +111,8 @@ alter table expected_items add column if not exists entity_id int references ent
 alter table documents add column if not exists entity_id      int references entities (id);
 alter table documents add column if not exists category       text;                -- rubriek (inkoopfactuur zonder bankkoppeling)
 alter table documents add column if not exists doc_kind       text default 'inkoop';
+alter table documents add column if not exists paid_by        text;
+alter table vendor_rules add column if not exists paid_by text;
 alter table documents add column if not exists invoice_number text;
 alter table documents add column if not exists due_date       date;
 alter table transactions add column if not exists sales_invoice_id bigint;

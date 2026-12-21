@@ -4,6 +4,7 @@
 import { loadBooks } from '../../../lib/books.js';
 import { balanceSheet, profitLoss, vatReturn, trialBalance, ledgerFor, accountInfo, ACCOUNTS, flatten, saldoMap } from '../../../lib/gl.js';
 import { sql } from '../../../lib/db.js';
+import { classifyCost } from '../../../lib/costtypes.js';
 import { closingOverview } from '../../../lib/closing.js';
 
 export const runtime = 'nodejs';
@@ -52,6 +53,12 @@ export async function GET(req) {
     manual: books.entries.filter((e) => e.manualId).map((e) => ({ id: e.manualId, entity: e.entity, date: e.date, desc: e.desc, kind: e.kind, lines: e.lines })),
     ledger: accountCode ? ledgerFor(entries, accountCode, `${year}-01-01`, asOf) : null,
   };
+  if (sp.get('view') === 'costs') {
+    const from = `${year}-01-01`, to = `${year}-12-31` < asOf ? `${year}-12-31` : asOf;
+    out.costs = flatten(entries)
+      .filter((l) => /^4\d{3}$/.test(l.a) && l.a !== '4990' && l.date >= from && l.date <= to && Math.abs(l.d - l.c) > 0.004)
+      .map((l) => ({ date: l.date, desc: l.desc, src: l.src, account: l.a, amount: Math.round((l.d - l.c) * 100) / 100, ...classifyCost(l.meta, l.desc, l.a) }));
+  }
   if (entity) out.closing = await closingOverview(Number(entity), year, books, entries, asOf);
   return json(out);
 }
