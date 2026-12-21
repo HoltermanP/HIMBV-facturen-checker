@@ -43,10 +43,6 @@ export default function Verkoop() {
     <main className="container">
       <div className="page-head">
         <div><h1>Verkoop</h1><p className="subtitle">Facturen maken, versturen en volgen. Bijschrijvingen op de bank worden automatisch aan de factuur gekoppeld.</p></div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <a href="/boekhouding" className="btn btn-outline btn-sm">Boekhouding</a>
-          <a href="/inkoop" className="btn btn-outline btn-sm">Inkoop</a>
-        </div>
       </div>
       {!secret && <p className="subtitle">Vul eerst je INTAKE_SECRET in op de hoofdpagina (Instellingen).</p>}
       {error && <p style={{ color: '#b42318' }}>{error}</p>}

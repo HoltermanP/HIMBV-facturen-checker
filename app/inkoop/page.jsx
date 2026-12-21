@@ -66,10 +66,6 @@ export default function Inkoop() {
     <main className="container">
       <div className="page-head">
         <div><h1>Inkoopfacturen</h1><p className="subtitle">Facturen uit de mail worden herkend per BV (aanhef) en rubriek (eerder geleerd per leverancier). Wat nog niet duidelijk is, wijs je hier één keer toe.</p></div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <a href="/boekhouding" className="btn btn-outline btn-sm">Boekhouding</a>
-          <a href="/verstuurd" className="btn btn-outline btn-sm">Verstuurd</a>
-        </div>
       </div>
       {!secret && <p className="subtitle">Vul eerst je INTAKE_SECRET in op de hoofdpagina (Instellingen).</p>}
       {error && <p style={{ color: '#b42318' }}>{error}</p>}

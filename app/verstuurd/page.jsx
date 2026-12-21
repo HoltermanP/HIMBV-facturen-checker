@@ -53,8 +53,6 @@ export default function Verstuurd() {
             <input type="checkbox" checked={onlyAuto} onChange={(e) => setOnlyAuto(e.target.checked)} />
             Alleen automatisch
           </label>
-          <a href="/" className="btn btn-outline btn-sm">Uploaden</a>
-          <a href="/check" className="btn btn-outline btn-sm">Controle</a>
         </div>
       </div>
 

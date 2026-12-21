@@ -44,10 +44,6 @@ export default function Administratie() {
           <h1>Administraties &amp; bankrekeningen</h1>
           <p className="subtitle">Elke BV heeft een eigen administratie met eigen rekeningen, btw en vpb. Een spaarrekening hoort bij de BV die de reserveringen aanhoudt.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <a href="/wv" className="btn btn-outline btn-sm">W&amp;V</a>
-          <a href="/check" className="btn btn-outline btn-sm">Controle</a>
-        </div>
       </div>
 
       {!secret && <p className="subtitle">Vul eerst je INTAKE_SECRET in op de hoofdpagina (Instellingen).</p>}

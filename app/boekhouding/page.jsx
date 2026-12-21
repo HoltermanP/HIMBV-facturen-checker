@@ -50,12 +50,6 @@ export default function Boekhouding() {
           <h1>Boekhouding</h1>
           <p className="subtitle">Grootboek per administratie op basis van je bankboekingen, facturen en handboekingen.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <a href="/inkoop" className="btn btn-outline btn-sm">Inkoop</a>
-          <a href="/verkoop" className="btn btn-outline btn-sm">Verkoop</a>
-          <a href="/wv" className="btn btn-outline btn-sm">Bank-W&amp;V</a>
-          <a href="/administratie" className="btn btn-outline btn-sm">Administraties</a>
-        </div>
       </div>
       {!secret && <p className="subtitle">Vul eerst je INTAKE_SECRET in op de hoofdpagina (Instellingen).</p>}
       {error && <p style={{ color: '#b42318' }}>{error}</p>}

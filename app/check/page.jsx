@@ -152,10 +152,6 @@ export default function Check() {
           <h1>Volledigheidscontrole</h1>
           <p className="subtitle">Bankafschrift uploaden, bonnen koppelen en de lijst leegwerken.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <a href="/wv" className="btn btn-outline">W&amp;V</a>
-          <a href="/" className="btn btn-outline">← Bonnen uploaden</a>
-        </div>
       </div>
 
       {/* Upload */}

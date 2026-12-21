@@ -133,12 +133,6 @@ export default function WV() {
           <h1>W&amp;V-rekening</h1>
           <p className="subtitle">Per bankrekening, op bankdatum (kasstelsel), bedragen exclusief btw.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <a href="/boekhouding" className="btn btn-outline btn-sm">Boekhouding</a>
-          <a href="/administratie" className="btn btn-outline btn-sm">Administraties</a>
-          <a href="/check" className="btn btn-outline btn-sm">Controle</a>
-          <a href="/" className="btn btn-outline btn-sm">Uploaden</a>
-        </div>
       </div>
 
       {!secret && <p className="subtitle">Vul eerst je INTAKE_SECRET in op de hoofdpagina (Instellingen).</p>}

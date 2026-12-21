@@ -1,7 +1,8 @@
 import './globals.css';
+import Nav from './nav.jsx';
 
 export const metadata = {
-  title: 'HIMBV — Bonnen & Facturen',
+  title: 'HIM Boekhouding',
   description: 'Bonnen en facturen via OCR naar Basecone sturen en registreren.',
 };
 
@@ -21,6 +22,7 @@ export default function RootLayout({ children }) {
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}
       >
+        <Nav />
         {children}
       </body>
     </html>

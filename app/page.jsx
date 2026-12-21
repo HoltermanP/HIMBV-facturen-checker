@@ -111,31 +111,10 @@ export default function Home() {
   }
 
   return (
-    <main style={{ maxWidth: 640, margin: '0 auto', padding: '20px 16px 60px' }}>
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: '28px 16px 70px' }}>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <h1 style={{ fontSize: 22, margin: 0 }}>Bonnen &amp; Facturen</h1>
+        <h1 style={{ fontSize: 24, margin: 0, letterSpacing: '-.02em' }}>Bonnen &amp; facturen</h1>
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <a href="/verkoop" style={{ ...btnGhost, textDecoration: 'none' }}>
-            Verkoop
-          </a>
-          <a href="/inkoop" style={{ ...btnGhost, textDecoration: 'none' }}>
-            Inkoop
-          </a>
-          <a href="/boekhouding" style={{ ...btnGhost, textDecoration: 'none' }}>
-            Boekhouding
-          </a>
-          <a href="/administratie" style={{ ...btnGhost, textDecoration: 'none' }}>
-            Administraties
-          </a>
-          <a href="/wv" style={{ ...btnGhost, textDecoration: 'none' }}>
-            W&amp;V
-          </a>
-          <a href="/verstuurd" style={{ ...btnGhost, textDecoration: 'none' }}>
-            Verstuurd
-          </a>
-          <a href="/check" style={{ ...btnGhost, textDecoration: 'none' }}>
-            Controle
-          </a>
           <button onClick={() => setShowSettings((s) => !s)} style={btnGhost}>
             Instellingen
           </button>
@@ -162,18 +141,21 @@ export default function Home() {
       )}
 
       {todo && todo.entities.some((e) => e.items.length) && (
-        <section style={{ ...card, marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>Te doen{todo.count ? ` (${todo.count} acties)` : ''}</div>
+        <section className="card todo">
+          <div className="todo-head">
+            <span className="todo-title">Te doen</span>
+            {todo.count > 0 && <span className="badge amber">{todo.count} {todo.count === 1 ? 'actie' : 'acties'}</span>}
+          </div>
           {todo.entities.filter((e) => e.items.length).map((e) => (
-            <div key={e.entity.id} style={{ marginBottom: 8 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: '#475467' }}>{e.entity.name}</div>
-              <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 14 }}>
-                {e.items.map((i, k) => (
-                  <li key={k} style={{ margin: '3px 0', color: i.level === 'warn' ? '#b42318' : '#344054' }}>
-                    {i.text}{i.link && <> <a href={i.link}>openen</a></>}
-                  </li>
-                ))}
-              </ul>
+            <div key={e.entity.id} className="todo-group">
+              <div className="todo-entity">{e.entity.name}</div>
+              {e.items.map((i, k) => (
+                <a key={k} href={i.link || '#'} className={`todo-item ${i.level}`}>
+                  <span className="todo-dot" />
+                  <span className="todo-text">{i.text}</span>
+                  {i.link && <span className="todo-go">›</span>}
+                </a>
+              ))}
             </div>
           ))}
         </section>
@@ -268,9 +250,9 @@ function statusLabel(s) {
 }
 
 // --- styling ---------------------------------------------------------------
-const card = { background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 14, marginTop: 14 };
+const card = { background: '#fff', border: '1px solid #e5e7eb', borderRadius: 14, padding: 16, marginTop: 14, boxShadow: '0 1px 2px rgba(16,24,40,.05)' };
 const input = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', marginTop: 6, fontSize: 16 };
-const dropzone = { marginTop: 16, border: '2px dashed #cbd5e1', borderRadius: 14, padding: '28px 16px', textAlign: 'center', transition: 'all .15s' };
+const dropzone = { marginTop: 16, border: '2px dashed #cbd5e1', borderRadius: 16, padding: '34px 16px', textAlign: 'center', transition: 'all .15s', boxShadow: '0 1px 2px rgba(16,24,40,.04)' };
 const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', marginBottom: 8 };
 const btnBase = { padding: '10px 16px', borderRadius: 10, fontSize: 15, cursor: 'pointer', border: '1px solid transparent' };
 const btnPrimary = { ...btnBase, background: '#2563eb', color: '#fff' };
