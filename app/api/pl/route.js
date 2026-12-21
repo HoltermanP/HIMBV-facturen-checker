@@ -42,7 +42,7 @@ export async function GET(req) {
     return {
       id: Number(r.id), tx_date: r.tx_date, amount: Number(r.amount), counterparty: r.counterparty,
       description: r.description, account: r.account, category: r.category, category_source: r.category_source,
-      net, vat, estimated,
+      net, vat, estimated, doc: r.matched_doc_id ? Number(r.matched_doc_id) : null,
     };
   });
 

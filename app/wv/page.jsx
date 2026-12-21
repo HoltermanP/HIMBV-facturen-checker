@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { openDoc } from '../../lib/open-doc.js';
 
 const eur = (n) => (n == null ? '' : Number(n).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const cell = (n) => (n === 0 ? '–' : eur(n));
@@ -96,7 +97,7 @@ export default function WV() {
                     <tr key={t.id}>
                       <td className="nowrap">{dmy(t.tx_date)}</td>
                       <td className="wrap">
-                        <div style={{ fontWeight: 600 }}>{t.counterparty || '—'}</div>
+                        <div style={{ fontWeight: 600 }}>{t.doc ? <span style={{ color: '#1d4ed8', textDecoration: 'underline', cursor: 'pointer' }} title="Factuur bekijken" onClick={(e) => { e.stopPropagation(); openDoc(t.doc, secret); }}>{t.counterparty || 'Factuur'}</span> : (t.counterparty || '—')}</div>
                         <div style={{ fontSize: 12.5, color: '#667085' }}>{t.description}</div>
                       </td>
                       <td className="num-cell">{eur(t.amount)}</td>
@@ -344,7 +345,7 @@ export default function WV() {
                   <tr key={t.id}>
                     <td className="nowrap">{dmy(t.tx_date)}</td>
                     <td className="wrap">
-                      <div style={{ fontWeight: 600 }}>{t.counterparty || '—'}</div>
+                      <div style={{ fontWeight: 600 }}>{t.doc ? <span style={{ color: '#1d4ed8', textDecoration: 'underline', cursor: 'pointer' }} title="Factuur bekijken" onClick={(e) => { e.stopPropagation(); openDoc(t.doc, secret); }}>{t.counterparty || 'Factuur'}</span> : (t.counterparty || '—')}</div>
                       <div style={{ fontSize: 12.5, color: '#667085' }}>{t.description}</div>
                     </td>
                     <td className="num-cell">{eur(t.amount)}</td>
