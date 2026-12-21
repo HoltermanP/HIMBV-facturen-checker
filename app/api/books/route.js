@@ -58,7 +58,7 @@ export async function GET(req) {
     const from = `${year}-01-01`, to = `${year}-12-31` < asOf ? `${year}-12-31` : asOf;
     out.costs = flatten(entries)
       .filter((l) => /^4\d{3}$/.test(l.a) && l.a !== '4990' && l.date >= from && l.date <= to && Math.abs(l.d - l.c) > 0.004)
-      .map((l) => ({ date: l.date, desc: l.desc, src: l.src, account: l.a, amount: Math.round((l.d - l.c) * 100) / 100, ...classifyCost(l.meta, l.desc, l.a) }));
+      .map((l) => ({ date: l.date, desc: l.desc, src: l.src, doc: l.meta?.doc || null, account: l.a, amount: Math.round((l.d - l.c) * 100) / 100, ...classifyCost(l.meta, l.desc, l.a) }));
   }
   if (entity) out.closing = await closingOverview(Number(entity), year, books, entries, asOf);
   return json(out);

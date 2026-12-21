@@ -1,6 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { openDoc } from '../../lib/open-doc.js';
+
+const docLink = { color: '#1d4ed8', cursor: 'pointer', textDecoration: 'underline' };
+let SECRET = ''; // token voor het openen van facturen vanuit de tabellen
 
 const eur = (n) => (n == null ? '' : Number(n).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const cell = (n) => (!n ? '–' : eur(n));
@@ -35,6 +39,7 @@ export default function Boekhouding() {
     setError(null); await load(); return true;
   }
 
+  SECRET = secret;
   const years = [0, 1, 2].map((i) => String(new Date().getFullYear() - i));
   const needEntity = (tab === 'Journaalposten' || tab === 'Afsluiting' || tab === 'Btw-aangifte') && !entity;
 
@@ -166,7 +171,7 @@ function Ledger({ d, account, setAccount }) {
         </tbody></table></div>
       ) : (
         <div className="table-wrap"><table className="tbl"><thead><tr><th>Datum</th><th>Omschrijving</th><th>Bron</th><th style={{ textAlign: 'right' }}>Debet</th><th style={{ textAlign: 'right' }}>Credit</th><th style={{ textAlign: 'right' }}>Saldo</th></tr></thead><tbody>
-          {(d.ledger || []).map((r, i) => <tr key={i}><td className="nowrap">{dmy(r.date)}</td><td className="wrap">{r.desc}</td><td>{r.src}</td><td className="num-cell">{cell(r.debit)}</td><td className="num-cell">{cell(r.credit)}</td><td className="num-cell">{eur(r.saldo)}</td></tr>)}
+          {(d.ledger || []).map((r, i) => <tr key={i}><td className="nowrap">{dmy(r.date)}</td><td className="wrap">{r.doc ? <span style={docLink} title="Factuur bekijken" onClick={() => openDoc(r.doc, SECRET)}>{r.desc}</span> : r.desc}</td><td>{r.src}</td><td className="num-cell">{cell(r.debit)}</td><td className="num-cell">{cell(r.credit)}</td><td className="num-cell">{eur(r.saldo)}</td></tr>)}
         </tbody></table></div>
       )}
     </>
@@ -319,7 +324,7 @@ function Costs({ d }) {
               row(60, key(cn, gn, tn), tn, t.total, t.items.length, key(cn, gn, tn), false),
               open[key(cn, gn, tn)] && [...t.items].sort((x, y) => (x.date < y.date ? 1 : -1)).map((x, i) => (
                 <tr key={key(cn, gn, tn) + i} style={{ fontSize: 13, color: '#475467' }}>
-                  <td style={{ paddingLeft: 90 }} className="wrap">{dmy(x.date)} · {x.desc}</td><td>{x.account} · {x.src}</td><td className="num-cell">{eur(x.amount)}</td>
+                  <td style={{ paddingLeft: 90 }} className="wrap">{dmy(x.date)} · {x.doc ? <span style={docLink} title="Factuur bekijken" onClick={() => openDoc(x.doc, SECRET)}>{x.desc}</span> : x.desc}</td><td>{x.account} · {x.src}</td><td className="num-cell">{eur(x.amount)}</td>
                 </tr>)),
             ]),
           ]),

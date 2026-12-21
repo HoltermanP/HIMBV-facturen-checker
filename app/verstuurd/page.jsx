@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { openDoc } from '../../lib/open-doc.js';
 
 const SOURCES = {
   'email-inbox': { label: 'Inbox (automatisch)', cls: 'green' },
@@ -86,7 +87,7 @@ export default function Verstuurd() {
                     <td className="nowrap">{fmtDateTime(d.sent_at || d.created_at)}</td>
                     <td className="nowrap">{fmtDate(d.doc_date)}</td>
                     <td className="wrap">
-                      <div style={{ fontWeight: 600 }}>{d.vendor || 'Onbekend'}</div>
+                      <div style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'underline', cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}>{d.vendor || 'Onbekend'}</div>
                       <div style={{ fontSize: 12.5, color: '#667085' }}>{d.subject || d.attachment_name}</div>
                     </td>
                     <td className="num-cell">{fmtAmount(d.amount)}</td>

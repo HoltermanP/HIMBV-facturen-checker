@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { openDoc } from '../../lib/open-doc.js';
 
 const eur = (n) => (n == null ? '—' : Number(n).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const dmy = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('-') : '—');
@@ -73,7 +74,7 @@ export default function Inkoop() {
                   return (
                     <tr key={d.id}>
                       <td className="nowrap">{dmy(d.doc_date)}</td>
-                      <td className="wrap"><div style={{ fontWeight: 600 }}>{d.vendor || 'Onbekend'}</div><div style={{ fontSize: 12.5, color: '#667085' }}>{d.invoice_number || d.attachment_name}</div></td>
+                      <td className="wrap" style={{ cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}><div style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'underline' }}>{d.vendor || 'Onbekend'}</div><div style={{ fontSize: 12.5, color: '#667085' }}>{d.invoice_number || d.attachment_name}</div></td>
                       <td className="num-cell">{eur(d.amount)}</td>
                       <td><span className={`badge ${st[0]}`}>{st[1]}</span></td>
                       <td>{d.matched ? <span>{data.entities.find((e) => String(e.id) === String(d.effective_entity))?.name || '—'}</span> : (

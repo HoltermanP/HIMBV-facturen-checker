@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, Fragment } from 'react';
+import { openDoc } from '../../lib/open-doc.js';
 
 // Volledigheidscontrole: bankafschrift uploaden, matchen, afvinken en overzicht.
 export default function Check() {
@@ -382,7 +383,7 @@ function OpenTab({ report, resolve, pendingId, linkDoc, del }) {
                   <td className="nowrap">{dt(d.doc_date)}</td>
                   <td className="num-cell">{d.amount != null ? `€ ${fmt(Number(d.amount))}` : <span className="muted">—</span>}</td>
                   <td className="wrap">{d.vendor || <span className="muted">—</span>}</td>
-                  <td className="wrap">{d.attachment_name || <span className="muted">—</span>}</td>
+                  <td className="wrap">{d.attachment_name ? <span style={{ color: '#1d4ed8', textDecoration: 'underline', cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}>{d.attachment_name}</span> : <span className="muted">—</span>}</td>
                   <td>
                     <LinkPicker doc={d} candidates={items} linkDoc={linkDoc} />
                     <button className="btn btn-danger-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => del('doc', d.id, `Bon: ${d.attachment_name || d.vendor || d.id}`)}>
@@ -472,7 +473,7 @@ function AllTab({ rows, unlinkTx, del }) {
                 <td className="wrap">{t.description || <span className="muted">—</span>}</td>
                 <td>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {bonBadge(t)}
+                    {t.matched_doc_id ? <span style={{ cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(t.matched_doc_id, secret)}>{bonBadge(t)}</span> : bonBadge(t)}
                     {t.matched_doc_id && diff != null && diff !== 0 && (
                       <span className="badge amber">verschil € {fmt(Math.abs(diff))} weggeschreven</span>
                     )}
