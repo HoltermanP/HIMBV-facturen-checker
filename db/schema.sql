@@ -46,3 +46,20 @@ alter table documents add column if not exists match_diff numeric(12,2);
 create index if not exists transactions_tx_date_idx        on transactions (tx_date);
 create index if not exists transactions_amount_idx         on transactions (amount);
 create index if not exists transactions_receipt_status_idx on transactions (receipt_status);
+
+-- Archief: het originele bestand wordt in de database bewaard zodat het lokale
+-- sync-script het naar de iCloud-map kan schrijven (Vercel kan niet naar je Mac schrijven).
+alter table documents add column if not exists file_data    bytea;
+alter table documents add column if not exists file_type    text;
+alter table documents add column if not exists archived_at  timestamptz;  -- null = nog niet in de map gezet
+alter table documents add column if not exists archive_name text;         -- bestandsnaam in de map
+
+create index if not exists documents_unarchived_idx on documents (id) where archived_at is null and file_data is not null;
+
+-- Voortgang van de inbox-scan: laatst verwerkte IMAP-UID per map.
+create table if not exists mail_state (
+  key         text primary key,
+  uidvalidity bigint,
+  last_uid    bigint not null default 0,
+  updated_at  timestamptz not null default now()
+);

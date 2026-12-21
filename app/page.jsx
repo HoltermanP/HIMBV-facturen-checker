@@ -110,6 +110,9 @@ export default function Home() {
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Bonnen &amp; Facturen</h1>
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <a href="/verstuurd" style={{ ...btnGhost, textDecoration: 'none' }}>
+            Verstuurd
+          </a>
           <a href="/check" style={{ ...btnGhost, textDecoration: 'none' }}>
             Controle
           </a>

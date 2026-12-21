@@ -1,7 +1,9 @@
 // Import van een bankafschrift (CSV). Bearer-auth op INTAKE_SECRET.
-// Parseert de CSV, slaat transacties idempotent op en draait daarna de matching.
+// Parseert de CSV, voegt nieuwe transacties toe, vervangt reeds ingevoerde (zelfde
+// datum + bedrag) en draait daarna de matching.
 import { parseBankCsv } from '../../../../lib/bankcsv.js';
-import { insertTransaction, classifyByRules } from '../../../../lib/db.js';
+import { insertTransaction, replaceTransaction, transactionsOnDates, classifyByRules } from '../../../../lib/db.js';
+import { planImport } from '../../../../lib/reconcile.js';
 import { runMatching } from '../../../../lib/match.js';
 
 export const runtime = 'nodejs';
@@ -36,13 +38,18 @@ export async function POST(req) {
     return json({ error: String(err.message || err) }, 400);
   }
 
-  // Idempotent opslaan: tel nieuw vs. duplicaat.
+  // Vergelijk met wat er al staat: dezelfde transactie (datum + bedrag) wordt vervangen
+  // in plaats van opnieuw toegevoegd, zodat een her-import nooit dubbel telt.
+  const source_file = file.name || 'afschrift.csv';
+  const dates = [...new Set(parsed.rows.map((r) => r.tx_date))];
+  const plan = planImport(parsed.rows, await transactionsOnDates(dates));
+
   let imported = 0;
-  let duplicates = 0;
-  for (const t of parsed.rows) {
-    const ins = await insertTransaction({ ...t, source_file: file.name || 'afschrift.csv' });
-    if (ins) imported++;
-    else duplicates++;
+  for (const t of plan.insert) {
+    if (await insertTransaction({ ...t, source_file })) imported++;
+  }
+  for (const { id, row } of plan.replace) {
+    await replaceTransaction(id, { ...row, source_file });
   }
 
   // Na import meteen koppelen aan bestaande bonnen, daarna 'geen bon'-regels toepassen.
@@ -54,7 +61,12 @@ export async function POST(req) {
       status: 'ok',
       parsed: parsed.rows.length,
       imported,
-      duplicates,
+      replaced: plan.replace.length,
+      duplicates: plan.unchanged,
+      surplus: plan.surplus.map((e) => ({
+        id: e.id, tx_date: e.tx_date, amount: Number(e.amount),
+        counterparty: e.counterparty, description: e.description,
+      })),
       matched,
       warnings: parsed.warnings,
     },

@@ -173,7 +173,8 @@ in de cron-definitie. Voor handmatig testen gebruik je `CRON_SECRET`.
 ### `POST /api/transactions/import` (volledigheidscontrole)
 - Auth: `Authorization: Bearer <INTAKE_SECRET>`
 - Body: `multipart/form-data` met veld `file` (een bankafschrift-CSV).
-- Slaat transacties idempotent op (op fingerprint) en draait daarna de matching.
+- Voegt nieuwe transacties toe en vervangt reeds ingevoerde (zelfde datum + bedrag);
+  koppeling en bon-status blijven behouden. Daarna draait de matching.
 - Antwoord: `{ status, parsed, imported, duplicates, matched, warnings }`.
 
 ### `GET /api/report` (volledigheidscontrole)
@@ -213,8 +214,10 @@ Ga naar **`/check`** (link "Controle" op de hoofdpagina):
 1. Upload een **bankafschrift als CSV of TAB-bestand** (export uit je bank). De parser
    herkent automatisch het scheidingsteken (komma, puntkomma of **tab**), CSV's mét
    kopregel, én het **kolom-vaste ABN AMRO TAB-formaat** (zonder koppen, met `/NAME/` en
-   `/REMI/` in het omschrijvingsveld). Her-uploaden geeft geen dubbele regels (idempotent
-   op fingerprint).
+   `/REMI/` in het omschrijvingsveld). Opnieuw uploaden mag altijd: een transactie
+   die er al staat (zelfde datum + bedrag) wordt vervangen in plaats van toegevoegd, met
+   behoud van koppeling en bon-status. Staat iets vaker in de app dan in het afschrift,
+   dan meldt de import dat als "mogelijk dubbel".
 2. Elke **uitgave** wordt gekoppeld aan een geregistreerde bon op **bedrag (exact) + datum
    (±7 dagen)**; een leveranciersnaam die op de tegenpartij lijkt is een tiebreaker.
 3. Het rapport toont **uitgaven zonder bon** (de gaten) en **bonnen zonder transactie**.
@@ -239,3 +242,45 @@ aan gekoppeld is: *bon gekoppeld*, *bon nodig*, *geen bon (voorgesteld/nodig)* o
 - De `isProcessable`-filter negeert bijlagen ≤ 15 KB (logo's/handtekeningen in mailfooters).
 - De kopie in de Verzonden-map is best-effort: lukt het IMAP-appenden niet, dan is de mail
   nog steeds verstuurd.
+
+## Inbox-scan en archief (iCloud-map)
+
+**Inbox-scan.** Met `INBOX_FOLDER=INBOX` scant `/api/poll-mail` de hoofdinbox van
+`patrickholterman@himbv.nl` op *nieuwe* mail met bijlagen (voortgang = laatst verwerkte
+IMAP-UID in tabel `mail_state`; gelezen/ongelezen maakt niet uit en de inbox wordt niet
+aangepast). Per bijlage: OCR → alleen facturen/bonnen (`doc_type` invoice/receipt; offertes,
+nieuwsbrieven e.d. worden overgeslagen) → mail naar Basecone → registratie in Neon →
+matching met de bank. Mail van Basecone zelf wordt genegeerd.
+
+- **Eerste run** legt alleen een startpunt vast: de ~730 bestaande mails gaan *niet* naar
+  Basecone. Wil je terugwerkend toch verwerken, zet dan eenmalig `INBOX_SINCE=2026-12-01`
+  (vóór de eerste run).
+- Een mislukte verzending blokkeert het checkpoint; de volgende run probeert het opnieuw
+  (al verwerkte bijlagen worden via `message_id` overgeslagen, dus nooit dubbel naar Basecone).
+- Env op **Vercel** ook zetten: `INBOX_FOLDER=INBOX`.
+
+**Archief.** Elk verwerkt bestand (mail, foto, upload) wordt ook in Neon bewaard
+(`documents.file_data`). `scripts/sync-facturen.mjs` draait op de Mac, schrijft nieuwe
+bestanden naar `ARCHIVE_DIR` en bevestigt dat bij de app. Vercel kan niet naar je Mac
+schrijven, vandaar deze tussenstap. Bestandsnaam:
+
+```
+YYYY-MM-DD_Leverancier_Bedrag_Id.ext     bv. 2026-12-03_Cafe-Muller_123.40_0042.pdf
+```
+
+(factuurdatum, anders ontvangstdatum · bedrag incl. btw, `onbekend` als OCR het niet las ·
+`Id` = documentnummer in de database, dus altijd uniek). Facturen van vóór deze functie
+hebben geen bewaard bestand en komen dus niet in de map.
+
+**Lokaal automatisch draaien** (elke 10 min, triggert ook de inbox-scan):
+
+```bash
+# in .env.local: APP_URL en ARCHIVE_DIR (zie .env.example)
+node --env-file=.env.local scripts/sync-facturen.mjs      # eerst handmatig testen
+cp scripts/nl.himbv.facturen-sync.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/nl.himbv.facturen-sync.plist
+tail -f ~/Library/Logs/facturen-sync.log
+```
+
+De Mac moet aan staan voor de 10-minuten-trigger; anders scant alleen de dagelijkse
+Vercel-cron en komen de bestanden in de map zodra de Mac weer draait.

@@ -170,9 +170,22 @@ export default function Check() {
       {error && <div className="errbox">{error}</div>}
       {importInfo && (
         <div className="note">
-          {importInfo.parsed} regels gelezen · {importInfo.imported} nieuw · {importInfo.duplicates} dubbel ·{' '}
-          {importInfo.matched} gekoppeld
+          {importInfo.parsed} regels gelezen · {importInfo.imported} nieuw · {importInfo.replaced ?? 0} vervangen ·{' '}
+          {importInfo.duplicates} ongewijzigd · {importInfo.matched} gekoppeld
           {importInfo.warnings?.length ? ` · ${importInfo.warnings.length} overgeslagen` : ''}
+          {importInfo.surplus?.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <strong>{importInfo.surplus.length} mogelijk dubbel</strong> — staat vaker in de app dan in dit afschrift.
+              Controleer en verwijder zo nodig bij Alle boekingen:
+              <ul style={{ margin: '4px 0 0 18px' }}>
+                {importInfo.surplus.map((s) => (
+                  <li key={s.id}>
+                    {s.tx_date} · € {fmt(s.amount)} · {s.counterparty || s.description || '—'}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>nl.himbv.facturen-sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/patrickholterman/.nvm/versions/node/v20.19.5/bin/node</string>
+    <string>--env-file=/Users/patrickholterman/apps/HIMBV-Facturen-logger-/.env.local</string>
+    <string>/Users/patrickholterman/apps/HIMBV-Facturen-logger-/scripts/sync-facturen.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/patrickholterman/apps/HIMBV-Facturen-logger-</string>
+  <key>StartInterval</key><integer>600</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/Users/patrickholterman/Library/Logs/facturen-sync.log</string>
+  <key>StandardErrorPath</key><string>/Users/patrickholterman/Library/Logs/facturen-sync.log</string>
+</dict>
+</plist>
