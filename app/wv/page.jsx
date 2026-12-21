@@ -52,7 +52,11 @@ export default function WV() {
   const list = (data?.transactions || []).filter((t) => !onlyOpen || !t.category || t.category_source === 'ai');
 
   const byCat = {};
-  for (const t of data?.transactions || []) (byCat[t.category || '__none__'] ||= []).push(t);
+  const bothKeys = new Set((data?.categories || []).filter((c) => c.both).map((c) => c.key));
+  for (const t of data?.transactions || []) {
+    const k = t.category ? (bothKeys.has(t.category) && t.amount > 0 ? `${t.category}:in` : t.category) : '__none__';
+    (byCat[k] ||= []).push(t);
+  }
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
 
   const CatSelect = ({ t }) => (
