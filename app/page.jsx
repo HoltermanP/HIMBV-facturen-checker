@@ -110,6 +110,18 @@ export default function Home() {
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Bonnen &amp; Facturen</h1>
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <a href="/verkoop" style={{ ...btnGhost, textDecoration: 'none' }}>
+            Verkoop
+          </a>
+          <a href="/inkoop" style={{ ...btnGhost, textDecoration: 'none' }}>
+            Inkoop
+          </a>
+          <a href="/boekhouding" style={{ ...btnGhost, textDecoration: 'none' }}>
+            Boekhouding
+          </a>
+          <a href="/administratie" style={{ ...btnGhost, textDecoration: 'none' }}>
+            Administraties
+          </a>
           <a href="/wv" style={{ ...btnGhost, textDecoration: 'none' }}>
             W&amp;V
           </a>

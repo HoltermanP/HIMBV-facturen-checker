@@ -2,7 +2,7 @@
 //   GET  /api/pl?account=&year=   account: '' = totaal, '__none__' = zonder rekening, anders de rekening
 //   POST /api/pl { action:'category', id, category }   rubriek van een boeking (leert per tegenpartij)
 //   POST /api/pl { action:'label', account, label }    naam van een rekening
-import { bankAccounts, transactionYears, plTransactions, setCategory, setAccountLabel, expectedItems, addExpected, deleteExpected } from '../../../lib/db.js';
+import { bankAccounts, entities as listEntities, transactionYears, plTransactions, setCategory, setAccountLabel, expectedItems, addExpected, deleteExpected } from '../../../lib/db.js';
 import { autoCategorize, approveSuggestion } from '../../../lib/autocat.js';
 import { buildPL, netOf } from '../../../lib/pl.js';
 import { vpbForecast, btwForecast } from '../../../lib/tax.js';
@@ -24,10 +24,16 @@ export async function GET(req) {
   if (!authorized(req)) return json({ error: 'unauthorized' }, 401);
   const sp = new URL(req.url).searchParams;
   const account = sp.get('account') || '';
+  const entity = sp.get('entity') || '';
 
-  const [accounts, years] = await Promise.all([bankAccounts(), transactionYears()]);
+  const [accounts, years, entityList] = await Promise.all([bankAccounts(), transactionYears(), listEntities()]);
   const year = Number(sp.get('year')) || years[0] || new Date().getFullYear();
-  const rows = await plTransactions(account, year);
+  let rows = await plTransactions(account, year, entity);
+  // Geconsolideerd: intercompany-posten (managementvergoeding) vallen tegen elkaar weg.
+  // Alleen als er daadwerkelijk boekingen van minstens twee administraties zijn.
+  const withData = new Set(accounts.filter((a) => a.entity_id && a.n > 0).map((a) => a.entity_id));
+  const consolidated = !entity && withData.size > 1;
+  if (consolidated) rows = rows.filter((r) => !CATEGORY_BY_KEY[r.category]?.intercompany);
 
   const transactions = rows.map((r) => {
     const { net, vat, estimated } = netOf(r);
@@ -42,11 +48,11 @@ export async function GET(req) {
   const cutoff = rows.reduce((m, r) => (r.tx_date > m ? r.tx_date : m), `${year}-01-01`);
   // Verwachte boekingen: tellen alleen mee voor de gekozen rekening en zolang ze na de laatste bankboeking liggen.
   const expectedAll = (await expectedItems(year)).map(computeExpected);
-  const accOk = (e) => !account || !e.account || e.account === account;
+  const accOk = (e) => (!account || !e.account || e.account === account) && (!entity || !e.entity_id || String(e.entity_id) === entity);
   const expectedOpen = expectedAll.filter((e) => accOk(e) && e.exp_date > cutoff);
   return json({
     expected: expectedAll.map((e) => ({ ...e, open: accOk(e) && e.exp_date > cutoff })),
-    accounts, years, year, account,
+    accounts, years, year, account, entity, entities: entityList, consolidated,
     categories: CATEGORIES,
     pl,
     tax: {
@@ -75,7 +81,7 @@ export async function POST(req) {
       && ['in', 'out'].includes(b.direction) && CATEGORY_BY_KEY[b.category] && ['excl', 'incl', 'none'].includes(b.vat_mode);
     if (!ok) return json({ error: 'ongeldige invoer' }, 400);
     const id = await addExpected({ exp_date: b.exp_date, label: String(b.label).slice(0, 80), amount: Number(b.amount),
-      direction: b.direction, category: b.category, vat_mode: b.vat_mode, vat_rate: Number(b.vat_rate ?? 21), account: b.account || null });
+      direction: b.direction, category: b.category, vat_mode: b.vat_mode, vat_rate: Number(b.vat_rate ?? 21), account: b.account || null, entity_id: b.entity_id ? Number(b.entity_id) : null });
     return json({ status: 'ok', id });
   }
   if (body.action === 'expected_delete') {

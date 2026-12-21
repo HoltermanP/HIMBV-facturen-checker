@@ -93,3 +93,65 @@ create table if not exists expected_items (
   account text,                       -- null = alle rekeningen
   created_at timestamptz not null default now()
 );
+
+-- Boekhoudpakket stap 1: administraties (BV's) en bankrekeningen per administratie.
+create table if not exists entities (
+  id         int generated always as identity primary key,
+  name       text not null,
+  kind       text not null,          -- 'werkmaatschappij' | 'holding'
+  kvk        text,
+  btw_nummer text,
+  created_at timestamptz not null default now()
+);
+alter table bank_accounts add column if not exists entity_id int references entities (id);
+alter table bank_accounts add column if not exists kind text not null default 'betaal';   -- 'betaal' | 'spaar'
+alter table expected_items add column if not exists entity_id int references entities (id);
+
+-- Boekhoudpakket stap 2-6: grootboek, inkoop, verkoop, afsluiting.
+alter table documents add column if not exists entity_id      int references entities (id);
+alter table documents add column if not exists category       text;                -- rubriek (inkoopfactuur zonder bankkoppeling)
+alter table documents add column if not exists doc_kind       text default 'inkoop';
+alter table documents add column if not exists invoice_number text;
+alter table documents add column if not exists due_date       date;
+alter table transactions add column if not exists sales_invoice_id bigint;
+alter table entities add column if not exists aliases text;                          -- komma-gescheiden namen waarmee facturen aan deze BV herkend worden
+
+create table if not exists vendor_rules (key text primary key, entity_id int, category text not null);
+
+create table if not exists manual_entries (
+  id bigint generated always as identity primary key,
+  entity_id int not null references entities (id),
+  entry_date date not null, description text not null,
+  kind text not null default 'manual',       -- 'manual' | 'opening' | 'vpb'
+  created_at timestamptz not null default now()
+);
+create table if not exists manual_lines (
+  entry_id bigint not null references manual_entries (id) on delete cascade,
+  account text not null, debit numeric(12,2) not null default 0, credit numeric(12,2) not null default 0
+);
+
+create table if not exists customers (
+  id bigint generated always as identity primary key,
+  entity_id int not null references entities (id),
+  name text not null, address text, postcode_city text, kvk text, btw_nummer text, email text,
+  payment_days int not null default 30
+);
+create table if not exists sales_invoices (
+  id bigint generated always as identity primary key,
+  entity_id int not null references entities (id),
+  number text not null, customer_id bigint references customers (id),
+  invoice_date date not null, due_date date not null,
+  status text not null default 'concept',    -- 'concept' | 'verstuurd'
+  notes text, created_at timestamptz not null default now(), sent_at timestamptz,
+  unique (entity_id, number)
+);
+create table if not exists sales_invoice_lines (
+  id bigint generated always as identity primary key,
+  invoice_id bigint not null references sales_invoices (id) on delete cascade,
+  description text not null, qty numeric(10,2) not null default 1,
+  unit_price numeric(12,2) not null, vat_rate numeric(4,1) not null default 21
+);
+create table if not exists closings (
+  entity_id int not null references entities (id), period text not null,   -- 'YYYY' of 'YYYY-Q1'
+  closed_at timestamptz not null default now(), note text, primary key (entity_id, period)
+);

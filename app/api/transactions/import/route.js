@@ -2,9 +2,11 @@
 // Parseert de CSV, voegt nieuwe transacties toe, vervangt reeds ingevoerde (zelfde
 // datum + bedrag) en draait daarna de matching.
 import { parseBankCsv } from '../../../../lib/bankcsv.js';
-import { insertTransaction, replaceTransaction, transactionsOnDates, classifyByRules } from '../../../../lib/db.js';
+import { insertTransaction, replaceTransaction, transactionsOnDates, classifyByRules, ensureBankAccount, bankAccounts } from '../../../../lib/db.js';
 import { planImport } from '../../../../lib/reconcile.js';
 import { autoCategorize } from '../../../../lib/autocat.js';
+import { matchSalesInvoices } from '../../../../lib/sales.js';
+import { syncVendorRules } from '../../../../lib/db.js';
 import { runMatching } from '../../../../lib/match.js';
 
 export const runtime = 'nodejs';
@@ -56,6 +58,7 @@ export async function POST(req) {
   // wordt vervangen in plaats van opnieuw toegevoegd, zodat een her-import nooit dubbel telt.
   // Bestaande boekingen zonder rekening worden bij her-import aan de rekening gekoppeld.
   const source_file = file.name || 'afschrift.csv';
+  for (const a of byAccount.keys()) if (a) await ensureBankAccount(a); // zichtbaar in Administratie, nog toe te wijzen
   let imported = 0;
   let replaced = 0;
   let unchanged = 0;
@@ -79,6 +82,7 @@ export async function POST(req) {
   // Na import meteen koppelen aan bestaande bonnen, daarna 'geen bon'-regels toepassen.
   const matched = await runMatching();
   await classifyByRules();
+  try { await matchSalesInvoices(); await syncVendorRules(); } catch { /* koppelen mag de import niet laten falen */ }
   let autocat = null;
   try { autocat = await autoCategorize(); } catch { /* indelen mag de import niet laten falen */ }
 
@@ -90,6 +94,7 @@ export async function POST(req) {
       replaced,
       duplicates: unchanged,
       accounts: [...byAccount.keys()].map((a) => a || 'onbekend'),
+      unassignedAccounts: (await bankAccounts()).filter((a) => a.account && !a.entity_id && byAccount.has(a.account)).map((a) => a.account),
       surplus: surplus.map((e) => ({
         id: e.id, tx_date: e.tx_date, amount: Number(e.amount),
         counterparty: e.counterparty, description: e.description,

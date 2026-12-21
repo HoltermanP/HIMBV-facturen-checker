@@ -11,6 +11,7 @@ const dmy = (d) => String(d).slice(0, 10).split('-').reverse().join('-');
 export default function WV() {
   const [secret, setSecret] = useState('');
   const [account, setAccount] = useState('');
+  const [entity, setEntity] = useState('');
   const [year, setYear] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -21,12 +22,12 @@ export default function WV() {
   const [exp, setExp] = useState({ exp_date: '', label: '', amount: '', direction: 'in', category: 'omzet', vat_mode: 'excl', vat_rate: 21 });
 
   useEffect(() => { setSecret(localStorage.getItem('INTAKE_SECRET') || ''); }, []);
-  useEffect(() => { if (secret) load(); /* eslint-disable-next-line */ }, [secret, account, year]);
+  useEffect(() => { if (secret) load(); /* eslint-disable-next-line */ }, [secret, entity, account, year]);
 
   async function load() {
     setError(null);
     try {
-      const res = await fetch(`/api/pl?account=${encodeURIComponent(account)}&year=${year}`, {
+      const res = await fetch(`/api/pl?entity=${encodeURIComponent(entity)}&account=${encodeURIComponent(account)}&year=${year}`, {
         headers: { authorization: `Bearer ${secret}` }, cache: 'no-store',
       });
       const d = await res.json().catch(() => ({}));
@@ -48,7 +49,8 @@ export default function WV() {
     await load();
   }
 
-  const accName = (a) => (a.account ? (a.label ? `${a.label} (${a.account})` : a.account) : 'Zonder rekening');
+  const accName = (a) => (a.account ? `${a.label ? `${a.label} (${a.account})` : a.account}${a.kind === 'spaar' ? ' · spaar' : ''}` : 'Zonder rekening');
+  const accountsShown = (data?.accounts || []).filter((a) => !entity || (entity === '__none__' ? !a.entity_id : String(a.entity_id) === entity));
   const current = data?.accounts.find((a) => (a.account || '__none__') === account);
   const pl = data?.pl;
   const list = (data?.transactions || []).filter((t) => !onlyOpen || !t.category || t.category_source === 'ai');
@@ -131,6 +133,8 @@ export default function WV() {
           <p className="subtitle">Per bankrekening, op bankdatum (kasstelsel), bedragen exclusief btw.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
+          <a href="/boekhouding" className="btn btn-outline btn-sm">Boekhouding</a>
+          <a href="/administratie" className="btn btn-outline btn-sm">Administraties</a>
           <a href="/check" className="btn btn-outline btn-sm">Controle</a>
           <a href="/" className="btn btn-outline btn-sm">Uploaden</a>
         </div>
@@ -142,9 +146,14 @@ export default function WV() {
       {data && (
         <>
           <div className="card" style={{ marginTop: 18, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <select value={entity} onChange={(e) => { setEntity(e.target.value); setAccount(''); }} className="btn btn-outline">
+              <option value="">{(data.entities || []).length > 1 ? 'Geconsolideerd (alle administraties)' : 'Alle administraties'}</option>
+              {(data.entities || []).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.kind})</option>)}
+              <option value="__none__">Niet toegewezen</option>
+            </select>
             <select value={account} onChange={(e) => setAccount(e.target.value)} className="btn btn-outline">
-              <option value="">Totaal alle rekeningen</option>
-              {data.accounts.map((a) => (
+              <option value="">Alle rekeningen</option>
+              {accountsShown.map((a) => (
                 <option key={a.account || '__none__'} value={a.account || '__none__'}>{accName(a)} · {a.n} boekingen</option>
               ))}
             </select>
@@ -230,7 +239,7 @@ export default function WV() {
                   </table>
                 </div>
                 <form className="card" style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
-                  onSubmit={(ev) => { ev.preventDefault(); post({ action: 'expected_add', ...exp, amount: Number(String(exp.amount).replace(',', '.')), vat_rate: Number(exp.vat_rate), account: account && account !== '__none__' ? account : null }).then(() => setExp({ ...exp, label: '', amount: '' })); }}>
+                  onSubmit={(ev) => { ev.preventDefault(); post({ action: 'expected_add', ...exp, amount: Number(String(exp.amount).replace(',', '.')), vat_rate: Number(exp.vat_rate), account: account && account !== '__none__' ? account : null, entity_id: entity && entity !== '__none__' ? Number(entity) : null }).then(() => setExp({ ...exp, label: '', amount: '' })); }}>
                   <input type="date" required value={exp.exp_date} onChange={(e) => setExp({ ...exp, exp_date: e.target.value })} style={fld} />
                   <input required placeholder="Omschrijving (bv. STAR factuur dec)" value={exp.label} onChange={(e) => setExp({ ...exp, label: e.target.value })} style={{ ...fld, minWidth: 220 }} />
                   <select value={exp.direction} onChange={(e) => setExp({ ...exp, direction: e.target.value })} style={fld}><option value="in">Bijschrijving</option><option value="out">Afschrijving</option></select>
@@ -247,7 +256,7 @@ export default function WV() {
                 <p className="subtitle" style={{ marginBottom: 10 }}>
                   Indicatie op basis van de boekingen tot {dmy(v.cutoff)} ({v.daysElapsed} van {v.daysInYear} dagen): kosten worden doorgetrokken naar het hele jaar, opbrengsten niet (voeg verwachte facturen toe onder Verwachte boekingen).
                   Tarief 19% tot € 200.000 en 25,8% daarboven; zonder fiscale correcties of verliesverrekening.
-                  {account === '' && ' Kies hierboven de rekening van de BV: bij "Totaal" tellen interne boekingen tussen BV\'s niet mee, maar de winsten worden wel opgeteld.'}
+                  {data.consolidated && ' Let op: dit is het geconsolideerde totaal van beide BV\'s (managementvergoeding weggelaten). Vpb en btw gelden per BV: kies hierboven een administratie voor de echte aangifte.'}
                 </p>
                 <div className="card" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <div style={box}><div style={{ fontSize: 12.5, color: '#667085' }}>Resultaat tot nu</div><div style={{ fontSize: 20, fontWeight: 700 }}>€ {eur(v.resultYtd)}</div></div>
