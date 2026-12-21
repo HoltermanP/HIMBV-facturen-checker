@@ -9,6 +9,8 @@ import { vpbForecast, btwForecast } from '../../../lib/tax.js';
 import { computeExpected } from '../../../lib/expected.js';
 import { CATEGORIES, CATEGORY_BY_KEY } from '../../../lib/categories.js';
 
+import { loadBooks } from '../../../lib/books.js';
+import { vatReturn } from '../../../lib/gl.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -50,6 +52,15 @@ export async function GET(req) {
   const expectedAll = (await expectedItems(year)).map(computeExpected);
   const accOk = (e) => (!account || !e.account || e.account === account) && (!entity || !e.entity_id || String(e.entity_id) === entity);
   const expectedOpen = expectedAll.filter((e) => accOk(e) && e.exp_date > cutoff);
+  // Btw per kwartaal op factuurdatum uit het grootboek, zodat het aansluit op de aangifte.
+  // Bij een filter op één bankrekening is er geen volledig grootboek; dan op bankdatum.
+  let actual = null;
+  if (!account) {
+    try {
+      const books = await loadBooks(entity || null, { asOf: new Date().toISOString().slice(0, 10) });
+      if (books.entries.length) actual = vatReturn(books.entries, year).map((r) => ({ output: r['1a'].vat + r['1b'].vat, input: r.voorbelasting }));
+    } catch { /* terugvallen op bankdatum */ }
+  }
   return json({
     expected: expectedAll.map((e) => ({ ...e, open: accOk(e) && e.exp_date > cutoff })),
     accounts, years, year, account, entity, entities: entityList, consolidated,
@@ -57,7 +68,7 @@ export async function GET(req) {
     pl,
     tax: {
       vpb: vpbForecast({ year, cutoff, resultYtd: pl.result.total, revenueYtd: pl.revenue.total, costYtd: pl.cost.total, rows, expected: expectedOpen }),
-      btw: btwForecast({ year, cutoff, rows, expected: expectedOpen }),
+      btw: btwForecast({ year, cutoff, rows, expected: expectedOpen, actual }),
     },
     transactions,
   });

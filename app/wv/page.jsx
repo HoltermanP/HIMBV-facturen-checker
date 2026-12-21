@@ -296,7 +296,7 @@ export default function WV() {
 
                 <h2 style={{ fontSize: 18, marginTop: 32 }}>Btw per kwartaal {data.year}</h2>
                 <p className="subtitle" style={{ marginBottom: 10 }}>
-                  Af te dragen btw (verkoop) min voorbelasting, berekend uit de bankboekingen (echte btw van gekoppelde bonnen, anders 21% geschat). Bij een lopend kwartaal wordt de voorbelasting doorgetrokken tot het einde en komen verwachte boekingen erbij; een kwartaal zonder boekingen is het gemiddelde van de voorgaande.
+                  {b.basis === 'factuur' ? 'Af te dragen btw (verkoop) min voorbelasting, op factuurdatum uit het grootboek, zoals in je aangifte.' : 'Af te dragen btw (verkoop) min voorbelasting, berekend op bankdatum omdat je op één rekening filtert (echte btw van gekoppelde bonnen, anders 21% geschat).'} Bij een lopend kwartaal wordt de voorbelasting doorgetrokken tot het einde en komen verwachte boekingen erbij; een kwartaal zonder boekingen is het gemiddelde van de voorgaande.
                 </p>
                 <div className="table-wrap">
                   <table className="tbl">
