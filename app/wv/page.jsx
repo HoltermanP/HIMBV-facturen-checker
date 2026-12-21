@@ -16,6 +16,7 @@ export default function WV() {
   const [onlyOpen, setOnlyOpen] = useState(true);
   const [propagate, setPropagate] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [open, setOpen] = useState({}); // uitgeklapte rubrieken
 
   useEffect(() => { setSecret(localStorage.getItem('INTAKE_SECRET') || ''); }, []);
   useEffect(() => { if (secret) load(); /* eslint-disable-next-line */ }, [secret, account, year]);
@@ -50,16 +51,64 @@ export default function WV() {
   const pl = data?.pl;
   const list = (data?.transactions || []).filter((t) => !onlyOpen || !t.category || t.category_source === 'ai');
 
+  const byCat = {};
+  for (const t of data?.transactions || []) (byCat[t.category || '__none__'] ||= []).push(t);
+  const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+
+  const CatSelect = ({ t }) => (
+    <select value={t.category || ''} onChange={(e) => post({ action: 'category', id: t.id, category: e.target.value, propagate })}
+      style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid #d0d5dd', maxWidth: 240 }}>
+      <option value="">— niet ingedeeld —</option>
+      <optgroup label="Opbrengsten">{data.categories.filter((c) => c.type === 'revenue').map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</optgroup>
+      <optgroup label="Kosten">{data.categories.filter((c) => c.type === 'cost').map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</optgroup>
+      <optgroup label="Niet in resultaat">{data.categories.filter((c) => c.type === 'excluded').map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</optgroup>
+    </select>
+  );
+
+  // Uitklapbare rubrieksregel met de bijbehorende boekingen (en keuze om te verplaatsen).
+  const Line = ({ k, label, q, total }) => {
+    const items = byCat[k] || [];
+    const isOpen = !!open[k];
+    return (
+      <>
+        <tr onClick={() => items.length && toggle(k)} style={{ cursor: items.length ? 'pointer' : 'default' }}>
+          <td className="wrap" style={{ paddingLeft: 12 }}>
+            <span style={{ display: 'inline-block', width: 16, color: '#667085' }}>{items.length ? (isOpen ? '▾' : '▸') : ''}</span>
+            {label} {items.length > 0 && <span style={{ color: '#98a2b3', fontSize: 12 }}>({items.length})</span>}
+          </td>
+          {q.map((v, i) => <td key={i} className="num-cell">{cell(v)}</td>)}
+          <td className="num-cell">{cell(total)}</td>
+        </tr>
+        {isOpen && (
+          <tr>
+            <td colSpan={6} style={{ background: '#fafbfc', padding: '4px 16px 12px 32px' }}>
+              <table className="tbl" style={{ background: 'transparent' }}>
+                <tbody>
+                  {items.map((t) => (
+                    <tr key={t.id}>
+                      <td className="nowrap">{dmy(t.tx_date)}</td>
+                      <td className="wrap">
+                        <div style={{ fontWeight: 600 }}>{t.counterparty || '—'}</div>
+                        <div style={{ fontSize: 12.5, color: '#667085' }}>{t.description}</div>
+                      </td>
+                      <td className="num-cell">{eur(t.amount)}</td>
+                      <td className="num-cell" title={t.estimated ? 'btw geschat (21%)' : ''}>{eur(t.net)}{t.estimated ? '*' : ''}</td>
+                      <td><CatSelect t={t} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        )}
+      </>
+    );
+  };
+
   const Section = ({ title, block, sign }) => (
     <>
       <tr className="row-suggested"><td colSpan={6} style={{ fontWeight: 700 }}>{title}</td></tr>
-      {block.lines.map((l) => (
-        <tr key={l.key}>
-          <td className="wrap" style={{ paddingLeft: 28 }}>{l.label}</td>
-          {l.q.map((v, i) => <td key={i} className="num-cell">{cell(v)}</td>)}
-          <td className="num-cell">{cell(l.total)}</td>
-        </tr>
-      ))}
+      {block.lines.map((l) => <Line key={l.key} k={l.key} label={l.label} q={l.q} total={l.total} />)}
       <tr>
         <td style={{ fontWeight: 700 }}>Totaal {sign}</td>
         {block.q.map((v, i) => <td key={i} className="num-cell">{cell(v)}</td>)}
@@ -96,6 +145,10 @@ export default function WV() {
             <select value={year} onChange={(e) => setYear(e.target.value)} className="btn btn-outline">
               {data.years.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
+            <label style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }} title="Geldt voor alle wijzigingen op deze pagina">
+              <input type="checkbox" checked={propagate} onChange={(e) => setPropagate(e.target.checked)} />
+              Ook gelijke tegenpartij meenemen
+            </label>
             {current?.account && (
               <input
                 key={current.account} defaultValue={current.label || ''} placeholder="Naam rekening (bv. Holding)"
@@ -118,6 +171,14 @@ export default function WV() {
                   {pl.result.q.map((v, i) => <td key={i} className="num-cell">{eur(v)}</td>)}
                   <td className="num-cell">{eur(pl.result.total)}</td>
                 </tr>
+                <tr><td colSpan={6} style={{ paddingTop: 22, fontWeight: 700, color: '#667085' }}>Niet in het resultaat</td></tr>
+                {data.categories.filter((c) => c.type === 'excluded' && (byCat[c.key] || []).length).map((c) => {
+                  const l = pl.excluded.lines.find((x) => x.key === c.key);
+                  return <Line key={c.key} k={c.key} label={c.label} q={l ? l.q : [0, 0, 0, 0]} total={l ? l.total : 0} />;
+                })}
+                {pl.uncategorized.count > 0 && (
+                  <Line k="__none__" label="Niet ingedeeld" q={pl.uncategorized.q} total={pl.uncategorized.total} />
+                )}
               </tbody>
             </table>
           </div>
@@ -132,12 +193,6 @@ export default function WV() {
               Bij {pl.estimatedRows} boekingen is de btw geschat (21%) omdat er geen bon aan gekoppeld is.
             </p>
           )}
-          {pl.excluded.lines.length > 0 && (
-            <p style={{ color: '#667085', fontSize: 13 }}>
-              Niet in het resultaat (balans/privé/belasting): {pl.excluded.lines.map((l) => `${l.label} € ${eur(l.total)}`).join(' · ')}
-            </p>
-          )}
-
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 28 }}>
             <h2 style={{ fontSize: 18, margin: 0 }}>Boekingen indelen</h2>
             <button className="btn btn-outline btn-sm" onClick={() => post({ action: 'autocat' })}>Automatisch indelen</button>
@@ -147,10 +202,10 @@ export default function WV() {
           </label>
           <label style={{ fontSize: 14, display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
             <input type="checkbox" checked={propagate} onChange={(e) => setPropagate(e.target.checked)} />
-            Ook alle andere niet-ingedeelde boekingen van dezelfde tegenpartij (zelfde richting af/bij) indelen
+            Ook andere boekingen van dezelfde tegenpartij (zelfde richting af/bij) meenemen: niet-ingedeelde, en bij verplaatsen die in dezelfde rubriek stonden
           </label>
           <p className="subtitle" style={{ marginBottom: 10 }}>
-            Handig voor vaste leveranciers (Shell, Ziggo). Zet het uit bij tegenpartijen met verschillende soorten boekingen, zoals de eigen BV. Bestaande indelingen worden nooit overschreven.
+            Handig voor vaste leveranciers (Shell, Ziggo). Zet het uit bij tegenpartijen met verschillende soorten boekingen, zoals de eigen BV. Boekingen in een andere rubriek blijven staan.
           </p>
           {notice && <p style={{ color: '#027a48' }}>{notice}</p>}
           <div className="table-wrap">
@@ -168,13 +223,7 @@ export default function WV() {
                     <td className="num-cell">{eur(t.amount)}</td>
                     <td className="num-cell" title={t.estimated ? 'btw geschat (21%)' : ''}>{eur(t.net)}{t.estimated ? '*' : ''}</td>
                     <td>
-                      <select value={t.category || ''} onChange={(e) => post({ action: 'category', id: t.id, category: e.target.value, propagate })}
-                        style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid #d0d5dd', maxWidth: 240 }}>
-                        <option value="">— indelen —</option>
-                        <optgroup label="Opbrengsten">{data.categories.filter((c) => c.type === 'revenue').map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</optgroup>
-                        <optgroup label="Kosten">{data.categories.filter((c) => c.type === 'cost').map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</optgroup>
-                        <optgroup label="Niet in resultaat">{data.categories.filter((c) => c.type === 'excluded').map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</optgroup>
-                      </select>
+                      <CatSelect t={t} />
                       {t.category_source === 'rule' && <span style={{ fontSize: 11.5, color: '#667085', marginLeft: 6 }}>auto</span>}
                       {t.category_source === 'ai' && <><span className="badge amber" style={{ marginLeft: 6 }}>AI — controleer</span>
                         <button className="btn btn-outline btn-sm" style={{ marginLeft: 6 }} title="Akkoord, ook voor gelijksoortige boekingen" onClick={() => post({ action: 'category', id: t.id, category: t.category, approve: true })}>✓</button></>}
