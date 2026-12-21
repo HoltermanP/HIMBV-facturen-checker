@@ -6,7 +6,7 @@ const eur = (n) => (n == null ? '' : Number(n).toLocaleString('nl-NL', { minimum
 const cell = (n) => (!n ? '–' : eur(n));
 const dmy = (d) => String(d).slice(0, 10).split('-').reverse().join('-');
 const fld = { padding: '8px 10px', borderRadius: 8, border: '1px solid #d0d5dd' };
-const TABS = ['Balans', 'W&V', 'Btw-aangifte', 'Grootboek', 'Kostenanalyse', 'Journaalposten', 'Afsluiting'];
+const TABS = ['Balans', 'W&V', 'Btw-aangifte', 'Grootboek', 'Kostenanalyse', 'Activa', 'Journaalposten', 'Afsluiting'];
 
 export default function Boekhouding() {
   const [secret, setSecret] = useState('');
@@ -72,6 +72,7 @@ export default function Boekhouding() {
           {tab === 'Btw-aangifte' && <Vat d={data} />}
           {tab === 'Grootboek' && <Ledger d={data} account={account} setAccount={setAccount} />}
           {tab === 'Kostenanalyse' && <Costs d={data} />}
+          {tab === 'Activa' && <Assets d={data} />}
           {tab === 'Journaalposten' && <Journal d={data} post={post} entity={entity} />}
           {tab === 'Afsluiting' && <Closing d={data} post={post} entity={entity} year={year} />}
         </>
@@ -326,6 +327,22 @@ function Costs({ d }) {
         <tr className="row-suggested"><td style={{ fontWeight: 700 }}>Totaal kosten</td><td /><td className="num-cell">{eur(total)}</td></tr>
       </tbody></table></div>
       <p className="subtitle" style={{ marginTop: 8 }}>Klik op een regel om open te klappen. Bedragen zijn excl. btw, op factuurdatum (facturen) of bankdatum (pinbetalingen zonder factuur).</p>
+    </>
+  );
+}
+
+// Activastaat: bedrijfsmiddelen (rubriek Investering) met automatische afschrijving in 5 jaar.
+function Assets({ d }) {
+  const a = d.assets || [];
+  const sum = (k) => a.reduce((s, x) => s + x[k], 0);
+  return (
+    <>
+      <div className="table-wrap" style={{ marginTop: 14 }}><table className="tbl"><thead><tr><th>Aangeschaft</th><th>Omschrijving</th><th style={{ textAlign: 'right' }}>Aanschaf excl. btw</th><th style={{ textAlign: 'right' }}>Per maand</th><th style={{ textAlign: 'right' }}>Afgeschreven</th><th style={{ textAlign: 'right' }}>Boekwaarde</th></tr></thead><tbody>
+        {a.length === 0 && <tr><td colSpan={6} style={{ color: '#667085' }}>Geen bedrijfsmiddelen. Zet een aankoop op rubriek "Investering / aanschaf bedrijfsmiddel" om hem te activeren.</td></tr>}
+        {a.map((x, i) => <tr key={i}><td className="nowrap">{dmy(x.date)}</td><td className="wrap">{x.desc}</td><td className="num-cell">{eur(x.cost)}</td><td className="num-cell">{eur(x.perMonth)}</td><td className="num-cell">{eur(x.depreciated)}</td><td className="num-cell">{eur(x.bookValue)}</td></tr>)}
+        {a.length > 0 && <tr className="row-suggested"><td style={{ fontWeight: 700 }}>Totaal</td><td /><td className="num-cell">{eur(sum('cost'))}</td><td className="num-cell">{eur(sum('perMonth'))}</td><td className="num-cell">{eur(sum('depreciated'))}</td><td className="num-cell">{eur(sum('bookValue'))}</td></tr>}
+      </tbody></table></div>
+      <p className="subtitle" style={{ marginTop: 8 }}>Lineair in 60 maanden vanaf de aanschafmaand, zonder restwaarde. De afschrijving wordt elke maand automatisch geboekt (4850 tegenover 0190).</p>
     </>
   );
 }

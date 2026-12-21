@@ -45,6 +45,10 @@ export async function POST(req) {
   await sql`create table if not exists vendor_rules (key text primary key, entity_id int, category text not null)`;
   await sql`alter table documents add column if not exists paid_by text`;
   await sql`alter table vendor_rules add column if not exists paid_by text`;
+  await sql`alter table documents add column if not exists file_hash text`;
+  await sql`alter table bank_accounts add column if not exists opening_balance numeric(14,2)`;
+  await sql`alter table bank_accounts add column if not exists opening_date date`;
+  await sql`update documents set file_hash = encode(sha256(file_data), 'hex') where file_hash is null and file_data is not null`;
   await sql`create table if not exists manual_entries (
   id bigint generated always as identity primary key,
   entity_id int not null references entities (id),

@@ -112,13 +112,16 @@ alter table documents add column if not exists entity_id      int references ent
 alter table documents add column if not exists category       text;                -- rubriek (inkoopfactuur zonder bankkoppeling)
 alter table documents add column if not exists doc_kind       text default 'inkoop';
 alter table documents add column if not exists paid_by        text;
-alter table vendor_rules add column if not exists paid_by text;
 alter table documents add column if not exists invoice_number text;
 alter table documents add column if not exists due_date       date;
 alter table transactions add column if not exists sales_invoice_id bigint;
 alter table entities add column if not exists aliases text;                          -- komma-gescheiden namen waarmee facturen aan deze BV herkend worden
 
 create table if not exists vendor_rules (key text primary key, entity_id int, category text not null);
+alter table vendor_rules add column if not exists paid_by text;
+alter table documents add column if not exists file_hash text;                      -- sha256 van het bestand (dubbelcontrole)
+alter table bank_accounts add column if not exists opening_balance numeric(14,2);    -- beginsaldo uit het oudste afschrift
+alter table bank_accounts add column if not exists opening_date date;
 
 create table if not exists manual_entries (
   id bigint generated always as identity primary key,

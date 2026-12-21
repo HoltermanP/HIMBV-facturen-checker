@@ -10,6 +10,11 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
   const [items, setItems] = useState([]); // { id, filename, status, vendor, amount, doc_date, error }
   const [dragOver, setDragOver] = useState(false);
+  const [todo, setTodo] = useState(null);
+  useEffect(() => {
+    if (!secret) return;
+    fetch('/api/todo', { headers: { authorization: `Bearer ${secret}` }, cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(setTodo).catch(() => {});
+  }, [secret]);
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
 
@@ -153,6 +158,24 @@ export default function Home() {
           <p style={{ color: '#5b6470', fontSize: 13, margin: '6px 0 0' }}>
             Wordt alleen in deze browser bewaard en meegestuurd als Bearer-token.
           </p>
+        </section>
+      )}
+
+      {todo && todo.entities.some((e) => e.items.length) && (
+        <section style={{ ...card, marginBottom: 14 }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>Te doen{todo.count ? ` (${todo.count} acties)` : ''}</div>
+          {todo.entities.filter((e) => e.items.length).map((e) => (
+            <div key={e.entity.id} style={{ marginBottom: 8 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#475467' }}>{e.entity.name}</div>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 14 }}>
+                {e.items.map((i, k) => (
+                  <li key={k} style={{ margin: '3px 0', color: i.level === 'warn' ? '#b42318' : '#344054' }}>
+                    {i.text}{i.link && <> <a href={i.link}>openen</a></>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       )}
 

@@ -2,7 +2,7 @@
 //   GET /api/books?entity=&year=&asOf=&account=      entity '' = geconsolideerd
 //   POST /api/books { action: 'manual_add' | 'manual_delete' | 'close' | 'reopen' | 'opening_bank' ... }
 import { loadBooks } from '../../../lib/books.js';
-import { balanceSheet, profitLoss, vatReturn, trialBalance, ledgerFor, accountInfo, ACCOUNTS, flatten, saldoMap } from '../../../lib/gl.js';
+import { balanceSheet, profitLoss, vatReturn, trialBalance, ledgerFor, assetRegister, accountInfo, ACCOUNTS, flatten, saldoMap } from '../../../lib/gl.js';
 import { sql } from '../../../lib/db.js';
 import { classifyCost } from '../../../lib/costtypes.js';
 import { closingOverview } from '../../../lib/closing.js';
@@ -51,6 +51,7 @@ export async function GET(req) {
     vat: consolidated ? null : vatReturn(entries, year),
     trial: trialBalance(entries, books.banks, asOf),
     manual: books.entries.filter((e) => e.manualId).map((e) => ({ id: e.manualId, entity: e.entity, date: e.date, desc: e.desc, kind: e.kind, lines: e.lines })),
+    assets: assetRegister(books.entries, asOf).map(({ schedule, ...a }) => a),
     ledger: accountCode ? ledgerFor(entries, accountCode, `${year}-01-01`, asOf) : null,
   };
   if (sp.get('view') === 'costs') {

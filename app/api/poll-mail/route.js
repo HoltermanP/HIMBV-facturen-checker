@@ -5,6 +5,8 @@ import { processAttachment, isProcessable } from '../../../lib/process.js';
 import { runMatching } from '../../../lib/match.js';
 import { classifyByRules } from '../../../lib/db.js';
 import { scanInbox } from '../../../lib/inbox.js';
+import { buildTodo, todoHtml } from '../../../lib/todo.js';
+import { sendPlainMail } from '../../../lib/mail.js';
 
 export const runtime = 'nodejs';
 // Vercel: standaard 10 s is te kort voor OCR + SMTP + IMAP per bestand.
@@ -30,7 +32,17 @@ export async function GET(req) {
   }
 
   const folder = process.env.INTAKE_FOLDER;
-  if (!folder) return json({ inbox }, inbox.error ? 502 : 200);
+  // Maandag (alleen via de dagelijkse Vercel-cron): overzichtsmail met wat er nog moet gebeuren.
+  let digest = null;
+  if (isCron && new Date().getUTCDay() === 1) {
+    try {
+      const todo = await buildTodo();
+      await sendPlainMail({ to: process.env.DIGEST_TO || process.env.MAILBOX_USER, subject: `Boekhouding: ${todo.count} actiepunten`, html: todoHtml(todo, process.env.APP_URL || '') });
+      digest = { sent: true, count: todo.count };
+    } catch (err) { digest = { sent: false, error: String(err.message || err) }; }
+  }
+
+  if (!folder) return json({ inbox, digest }, inbox.error ? 502 : 200);
   let processed = 0;
   let skipped = 0;
   let errors = 0;
@@ -100,7 +112,7 @@ export async function GET(req) {
     } catch { /* koppelen mag de poll niet laten falen */ }
   }
 
-  return json({ inbox, processed, skipped, errors, detail }, 200);
+  return json({ inbox, processed, skipped, errors, detail, digest }, 200);
 }
 
 function json(body, status = 200) {

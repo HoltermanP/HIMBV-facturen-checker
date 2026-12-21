@@ -2,7 +2,7 @@
 // Parseert de CSV, voegt nieuwe transacties toe, vervangt reeds ingevoerde (zelfde
 // datum + bedrag) en draait daarna de matching.
 import { parseBankCsv } from '../../../../lib/bankcsv.js';
-import { insertTransaction, replaceTransaction, transactionsOnDates, classifyByRules, ensureBankAccount, bankAccounts } from '../../../../lib/db.js';
+import { insertTransaction, replaceTransaction, transactionsOnDates, classifyByRules, ensureBankAccount, bankAccounts, setOpeningBalance } from '../../../../lib/db.js';
 import { planImport } from '../../../../lib/reconcile.js';
 import { autoCategorize } from '../../../../lib/autocat.js';
 import { matchSalesInvoices } from '../../../../lib/sales.js';
@@ -64,6 +64,9 @@ export async function POST(req) {
   let unchanged = 0;
   const surplus = [];
   for (const [account, rows] of byAccount) {
+    // Beginsaldo: het dagsaldo vóór de oudste boeking in dit afschrift (alleen als het afschrift dat bevat).
+    const firstRow = rows.filter((r) => r.day_open != null).sort((a, b) => (a.tx_date < b.tx_date ? -1 : a.tx_date > b.tx_date ? 1 : 0))[0];
+    if (account && firstRow) await setOpeningBalance(account, firstRow.tx_date, firstRow.day_open);
     const dates = [...new Set(rows.map((r) => r.tx_date))];
     const existing = (await transactionsOnDates(dates)).filter((e) =>
       account ? e.account == null || e.account === account : e.account == null);
