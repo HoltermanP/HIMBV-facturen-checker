@@ -177,7 +177,7 @@ export default function WV() {
                       </select>
                       {t.category_source === 'rule' && <span style={{ fontSize: 11.5, color: '#667085', marginLeft: 6 }}>auto</span>}
                       {t.category_source === 'ai' && <><span className="badge amber" style={{ marginLeft: 6 }}>AI — controleer</span>
-                        <button className="btn btn-outline btn-sm" style={{ marginLeft: 6 }} title="Akkoord" onClick={() => post({ action: 'category', id: t.id, category: t.category })}>✓</button></>}
+                        <button className="btn btn-outline btn-sm" style={{ marginLeft: 6 }} title="Akkoord, ook voor gelijksoortige boekingen" onClick={() => post({ action: 'category', id: t.id, category: t.category, approve: true })}>✓</button></>}
                     </td>
                   </tr>
                 ))}

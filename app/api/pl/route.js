@@ -3,7 +3,7 @@
 //   POST /api/pl { action:'category', id, category }   rubriek van een boeking (leert per tegenpartij)
 //   POST /api/pl { action:'label', account, label }    naam van een rekening
 import { bankAccounts, transactionYears, plTransactions, setCategory, setAccountLabel } from '../../../lib/db.js';
-import { autoCategorize } from '../../../lib/autocat.js';
+import { autoCategorize, approveSuggestion } from '../../../lib/autocat.js';
 import { buildPL, netOf } from '../../../lib/pl.js';
 import { CATEGORIES, CATEGORY_BY_KEY } from '../../../lib/categories.js';
 
@@ -53,7 +53,7 @@ export async function POST(req) {
     const id = Number(body.id);
     const category = body.category || null;
     if (!Number.isInteger(id) || (category && !CATEGORY_BY_KEY[category])) return json({ error: 'ongeldige id of rubriek' }, 400);
-    const extra = await setCategory(id, category, body.propagate === true);
+    const extra = body.approve === true ? await approveSuggestion(id) : await setCategory(id, category, body.propagate === true);
     return json({ status: 'ok', extra });
   }
   if (body.action === 'autocat') {
