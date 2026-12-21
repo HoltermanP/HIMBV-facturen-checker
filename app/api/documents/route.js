@@ -8,7 +8,7 @@ export const fetchCache = 'force-no-store';
 export async function GET(req) {
   const auth = req.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!process.env.INTAKE_SECRET || token !== process.env.INTAKE_SECRET) {
+  if (!token || (token !== process.env.INTAKE_SECRET && token !== process.env.CRON_SECRET)) {
     return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { 'content-type': 'application/json' } });
   }
   const documents = await sentDocuments();
