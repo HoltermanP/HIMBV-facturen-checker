@@ -11,6 +11,7 @@ export default function Check() {
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('open'); // 'open' | 'all'
   const [pendingId, setPendingId] = useState(null);
+  const [account, setAccount] = useState(''); // alleen nodig als het afschrift geen eigen rekening bevat
 
   useEffect(() => {
     setSecret(localStorage.getItem('INTAKE_SECRET') || '');
@@ -33,6 +34,7 @@ export default function Check() {
     try {
       const form = new FormData();
       form.append('file', file);
+      if (account.trim()) form.append('account', account.trim());
       const res = await fetch('/api/transactions/import', {
         method: 'POST',
         headers: { authorization: `Bearer ${secret}` },
@@ -149,11 +151,19 @@ export default function Check() {
           <h1>Volledigheidscontrole</h1>
           <p className="subtitle">Bankafschrift uploaden, bonnen koppelen en de lijst leegwerken.</p>
         </div>
-        <a href="/" className="btn btn-outline">← Bonnen uploaden</a>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <a href="/wv" className="btn btn-outline">W&amp;V</a>
+          <a href="/" className="btn btn-outline">← Bonnen uploaden</a>
+        </div>
       </div>
 
       {/* Upload */}
       <div className="card" style={{ marginTop: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <input
+          value={account} onChange={(e) => setAccount(e.target.value)}
+          placeholder="Rekening (IBAN) — alleen invullen als het afschrift die niet bevat"
+          style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid #d0d5dd', minWidth: 300 }}
+        />
         <label className="btn btn-primary">
           {busy ? 'Bezig…' : '📄 Bankafschrift (CSV/TAB) kiezen'}
           <input

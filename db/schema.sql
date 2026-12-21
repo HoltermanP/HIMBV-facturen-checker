@@ -63,3 +63,21 @@ create table if not exists mail_state (
   last_uid    bigint not null default 0,
   updated_at  timestamptz not null default now()
 );
+
+-- W&V per bankrekening: eigen rekening en rubriek per boeking.
+alter table transactions add column if not exists account         text;   -- eigen rekening (IBAN/rekeningnr), genormaliseerd
+alter table transactions add column if not exists category        text;   -- W&V-rubriek (zie lib/categories.js), null = niet ingedeeld
+alter table transactions add column if not exists category_source text;   -- 'manual' | 'rule'
+create index if not exists transactions_account_idx on transactions (account);
+
+-- Geleerde indeling: tegenpartij (lowercase, getrimd) -> rubriek.
+create table if not exists category_rules (
+  key      text primary key,
+  category text not null
+);
+
+-- Leesbare naam per rekening (bv. 'Holding', 'Werkmaatschappij').
+create table if not exists bank_accounts (
+  account text primary key,
+  label   text
+);

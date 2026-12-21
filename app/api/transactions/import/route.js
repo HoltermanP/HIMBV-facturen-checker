@@ -4,6 +4,7 @@
 import { parseBankCsv } from '../../../../lib/bankcsv.js';
 import { insertTransaction, replaceTransaction, transactionsOnDates, classifyByRules } from '../../../../lib/db.js';
 import { planImport } from '../../../../lib/reconcile.js';
+import { autoCategorize } from '../../../../lib/autocat.js';
 import { runMatching } from '../../../../lib/match.js';
 
 export const runtime = 'nodejs';
@@ -38,36 +39,63 @@ export async function POST(req) {
     return json({ error: String(err.message || err) }, 400);
   }
 
-  // Vergelijk met wat er al staat: dezelfde transactie (datum + bedrag) wordt vervangen
-  // in plaats van opnieuw toegevoegd, zodat een her-import nooit dubbel telt.
-  const source_file = file.name || 'afschrift.csv';
-  const dates = [...new Set(parsed.rows.map((r) => r.tx_date))];
-  const plan = planImport(parsed.rows, await transactionsOnDates(dates));
-
-  let imported = 0;
-  for (const t of plan.insert) {
-    if (await insertTransaction({ ...t, source_file })) imported++;
+  // Eigen rekening: uit het afschrift, of (als dat ontbreekt) uit het optionele veld "account".
+  const fallbackAccount = normAccount(form.get('account'));
+  for (const r of parsed.rows) {
+    r.account = normAccount(r.account) || fallbackAccount || null;
+    // Rekening in de fingerprint: dezelfde boeking op twee rekeningen mag niet botsen.
+    if (r.account) r.fingerprint = `${r.account}|${r.fingerprint}`;
   }
-  for (const { id, row } of plan.replace) {
-    await replaceTransaction(id, { ...row, source_file });
+  const byAccount = new Map();
+  for (const r of parsed.rows) {
+    if (!byAccount.has(r.account)) byAccount.set(r.account, []);
+    byAccount.get(r.account).push(r);
+  }
+
+  // Vergelijk met wat er al staat: dezelfde transactie (datum + bedrag, binnen dezelfde rekening)
+  // wordt vervangen in plaats van opnieuw toegevoegd, zodat een her-import nooit dubbel telt.
+  // Bestaande boekingen zonder rekening worden bij her-import aan de rekening gekoppeld.
+  const source_file = file.name || 'afschrift.csv';
+  let imported = 0;
+  let replaced = 0;
+  let unchanged = 0;
+  const surplus = [];
+  for (const [account, rows] of byAccount) {
+    const dates = [...new Set(rows.map((r) => r.tx_date))];
+    const existing = (await transactionsOnDates(dates)).filter((e) =>
+      account ? e.account == null || e.account === account : e.account == null);
+    const plan = planImport(rows, existing);
+    for (const t of plan.insert) {
+      if (await insertTransaction({ ...t, source_file })) imported++;
+    }
+    for (const { id, row } of plan.replace) {
+      await replaceTransaction(id, { ...row, source_file });
+    }
+    replaced += plan.replace.length;
+    unchanged += plan.unchanged;
+    surplus.push(...plan.surplus);
   }
 
   // Na import meteen koppelen aan bestaande bonnen, daarna 'geen bon'-regels toepassen.
   const matched = await runMatching();
   await classifyByRules();
+  let autocat = null;
+  try { autocat = await autoCategorize(); } catch { /* indelen mag de import niet laten falen */ }
 
   return json(
     {
       status: 'ok',
       parsed: parsed.rows.length,
       imported,
-      replaced: plan.replace.length,
-      duplicates: plan.unchanged,
-      surplus: plan.surplus.map((e) => ({
+      replaced,
+      duplicates: unchanged,
+      accounts: [...byAccount.keys()].map((a) => a || 'onbekend'),
+      surplus: surplus.map((e) => ({
         id: e.id, tx_date: e.tx_date, amount: Number(e.amount),
         counterparty: e.counterparty, description: e.description,
       })),
       matched,
+      autocat,
       warnings: parsed.warnings,
     },
     200,
@@ -79,4 +107,10 @@ function json(body, status = 200) {
     status,
     headers: { 'content-type': 'application/json' },
   });
+}
+
+// Rekeningnummer normaliseren: geen spaties, hoofdletters; leeg = null.
+function normAccount(v) {
+  const t = String(v || '').replace(/\s+/g, '').toUpperCase();
+  return t || null;
 }
