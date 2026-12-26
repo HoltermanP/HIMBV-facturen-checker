@@ -13,7 +13,10 @@ export async function POST(req) {
   // Auth: Bearer INTAKE_SECRET.
   const auth = req.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!process.env.INTAKE_SECRET || token !== process.env.INTAKE_SECRET) {
+  const viaIntake = !!process.env.INTAKE_SECRET && token === process.env.INTAKE_SECRET;
+  // Het sync-geheim (lokale scripts) mag alleen registreren: er gaat dan nooit iets naar Basecone.
+  const viaSync = !!process.env.CRON_SECRET && token === process.env.CRON_SECRET;
+  if (!viaIntake && !viaSync) {
     return json({ error: 'unauthorized' }, 401);
   }
 
@@ -30,7 +33,7 @@ export async function POST(req) {
   }
 
   // mode=register -> alleen OCR + registreren (niet opnieuw naar Basecone sturen).
-  const skipSend = form.get('mode') === 'register';
+  const skipSend = viaSync || form.get('mode') === 'register';
 
   // Parallel verwerken: OCR, SMTP en IMAP zijn per bestand seconden werk;
   // na elkaar loopt dat bij meerdere bestanden tegen de Vercel-limiet aan.
