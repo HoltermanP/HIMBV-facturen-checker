@@ -50,6 +50,15 @@ export default function Inkoop() {
     setNotice(`${ok} bestand(en) gekoppeld.${miss.length ? ` Niet gekoppeld: ${miss.join(' | ')}` : ''}`);
     await load();
   }
+  // OCR nogmaals op het bewaarde bestand (lezen mislukte bij binnenkomst).
+  async function reread(d) {
+    setNotice('Document wordt opnieuw gelezen…');
+    const res = await fetch('/api/inkoop', { method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: d.id, action: 'reread', name: d.attachment_name }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { setNotice(null); setError(j.error || `Opnieuw lezen faalde (${res.status})`); }
+    else setNotice(`Gelezen: ${j.fields?.vendor || 'leverancier onbekend'}${j.fields?.amount != null ? `, ${eur(j.fields.amount)}` : ''}.`);
+    await load();
+  }
   async function assign(d, patch) {
     const body = { id: d.id, entity_id: d.entity_id, category: d.category, doc_kind: d.doc_kind, remember: true, ...patch };
     const res = await fetch('/api/inkoop', { method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -88,7 +97,7 @@ export default function Inkoop() {
                   return (
                     <tr key={d.id}>
                       <td className="nowrap">{dmy(d.doc_date)}</td>
-                      <td className="wrap" style={{ cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}><div style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'underline' }}>{d.vendor || 'Onbekend'}</div><div style={{ fontSize: 12.5, color: '#667085' }}>{d.invoice_number || d.attachment_name}{!d.has_file && <span style={{ color: '#b42318' }}> · geen bestand</span>}</div></td>
+                      <td className="wrap" style={{ cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}><div style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'underline' }}>{d.vendor || 'Onbekend'}</div><div style={{ fontSize: 12.5, color: '#667085' }}>{d.invoice_number || d.attachment_name}{!d.has_file && <span style={{ color: '#b42318' }}> · geen bestand</span>}</div>{d.has_file && (!d.vendor || d.amount == null) && <button className="btn btn-outline btn-sm" style={{ marginTop: 4 }} onClick={(e) => { e.stopPropagation(); reread(d); }}>Opnieuw lezen</button>}</td>
                       <td className="num-cell">{eur(d.amount)}</td>
                       <td><span className={`badge ${st[0]}`}>{st[1]}</span></td>
                       <td>{d.matched ? <span>{data.entities.find((e) => String(e.id) === String(d.effective_entity))?.name || '—'}</span> : (

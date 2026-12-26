@@ -1,5 +1,8 @@
 // Inkoopfacturen: overzicht en toewijzing aan administratie + rubriek. Bearer-auth (INTAKE_SECRET of CRON_SECRET).
-import { inkoopDocuments, assignDocument, setPaidBy, syncVendorRules, entities } from '../../../lib/db.js';
+import { inkoopDocuments, assignDocument, setPaidBy, syncVendorRules, entities, getArchiveFile, updateDocFields, vendorRule, entitiesForMatch, classifyByRules } from '../../../lib/db.js';
+import { extractFields } from '../../../lib/ocr.js';
+import { detectEntity } from '../../../lib/entity-match.js';
+import { runMatching } from '../../../lib/match.js';
 import { CATEGORIES, CATEGORY_BY_KEY } from '../../../lib/categories.js';
 
 export const runtime = 'nodejs';
@@ -33,6 +36,22 @@ export async function POST(req) {
   try { b = await req.json(); } catch { return json({ error: 'verwacht JSON' }, 400); }
   const id = Number(b.id);
   if (!Number.isInteger(id)) return json({ error: 'geef id' }, 400);
+  // Opnieuw lezen: OCR nogmaals op het bewaarde bestand (bij binnenkomst mislukt). Er gaat niets naar Basecone.
+  if (b.action === 'reread') {
+    const file = await getArchiveFile(id);
+    if (!file) return json({ error: 'geen bestand bij dit document' }, 404);
+    const f = await extractFields(`data:${file.file_type || 'application/pdf'};base64,${file.b64}`, b.name || null, b.name || 'document.pdf');
+    if (f.amount == null && !f.vendor && !f.doc_date) return json({ error: 'het document kon weer niet gelezen worden; probeer het later opnieuw' }, 502);
+    let entity_id = null, category = null;
+    try {
+      entity_id = detectEntity(f.customer, await entitiesForMatch());
+      const rule = await vendorRule(f.vendor);
+      if (rule) { category = rule.category; entity_id = entity_id || rule.entity_id || null; }
+    } catch { /* toewijzing is optioneel */ }
+    await updateDocFields(id, f, entity_id, category);
+    try { await runMatching(); await classifyByRules(); } catch { /* koppelen mag het lezen niet laten falen */ }
+    return json({ status: 'ok', fields: f });
+  }
   if (b.paid_by !== undefined && b.category === undefined) return json({ status: 'ok', updated: await setPaidBy(id, b.paid_by) });
   if (b.category && !CATEGORY_BY_KEY[b.category]) return json({ error: 'onbekende rubriek' }, 400);
   const more = await assignDocument(id, { entity_id: b.entity_id ? Number(b.entity_id) : null, category: b.category || null, doc_kind: b.doc_kind, remember: b.remember !== false });
