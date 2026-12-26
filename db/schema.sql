@@ -160,3 +160,7 @@ create table if not exists closings (
   entity_id int not null references entities (id), period text not null,   -- 'YYYY' of 'YYYY-Q1'
   closed_at timestamptz not null default now(), note text, primary key (entity_id, period)
 );
+
+-- Termijnfactuur: één factuur die in meerdere betalingen wordt voldaan (bv. jaarfactuur managementfee).
+-- Zo'n document mag aan meerdere boekingen hangen; grootboek en btw rekenen dan per betaling (btw naar rato).
+alter table documents add column if not exists multi boolean not null default false;

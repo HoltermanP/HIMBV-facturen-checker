@@ -12,6 +12,7 @@ export async function POST(req) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   }
   const sql = neon(process.env.DATABASE_URL);
+  await sql`alter table documents add column if not exists multi boolean not null default false`;
   await sql`alter table transactions add column if not exists account text`;
   await sql`alter table transactions add column if not exists category text`;
   await sql`alter table transactions add column if not exists category_source text`;

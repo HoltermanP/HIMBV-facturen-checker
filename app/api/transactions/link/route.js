@@ -34,7 +34,8 @@ export async function POST(req) {
   if (!Number.isInteger(docId) || !Number.isInteger(txId)) {
     return json({ error: 'ongeldige docId/txId' }, 400);
   }
-  const res = await linkManual(docId, txId);
+  // multi: true = termijnfactuur, mag aan meerdere boekingen hangen.
+  const res = await linkManual(docId, txId, body.multi === true);
   if (!res) return json({ error: 'document of transactie niet gevonden' }, 404);
   return json({ status: 'ok', diff: res.diff }, 200);
 }

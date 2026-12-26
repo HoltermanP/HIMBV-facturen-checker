@@ -93,12 +93,12 @@ export default function Check() {
   }
 
   // Handmatig koppelen / ontkoppelen (met verschil wegschrijven).
-  async function linkDoc(docId, txId) {
+  async function linkDoc(docId, txId, multi = false) {
     try {
       const res = await fetch('/api/transactions/link', {
         method: 'POST',
         headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ docId, txId }),
+        body: JSON.stringify({ docId, txId, multi }),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -381,7 +381,7 @@ function OpenTab({ report, resolve, pendingId, linkDoc, del }) {
                   <td className="wrap">{d.vendor || <span className="muted">—</span>}</td>
                   <td className="wrap">{d.attachment_name ? <span style={{ color: '#1d4ed8', textDecoration: 'underline', cursor: 'pointer' }} title="Factuur bekijken" onClick={() => openDoc(d.id, secret)}>{d.attachment_name}</span> : <span className="muted">—</span>}</td>
                   <td>
-                    <LinkPicker doc={d} candidates={items} linkDoc={linkDoc} />
+                    <DocLink doc={d} candidates={items} linkDoc={linkDoc} />
                     <button className="btn btn-danger-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => del('doc', d.id, `Bon: ${d.attachment_name || d.vendor || d.id}`)}>
                       Verwijder bon
                     </button>
@@ -652,4 +652,18 @@ function dt(s) {
   if (!s) return '—';
   const m = String(s).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : String(s);
+}
+
+// Koppelen met de optie 'termijnfactuur': dezelfde factuur aan meerdere betalingen hangen (bv. een jaarfactuur).
+function DocLink({ doc, candidates, linkDoc }) {
+  const [multi, setMulti] = useState(!!doc.multi);
+  return (
+    <div>
+      <LinkPicker doc={doc} candidates={candidates} linkDoc={(docId, txId) => linkDoc(docId, txId, multi)} />
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 12.5, color: '#667085' }}>
+        <input type="checkbox" checked={multi} disabled={!!doc.multi} onChange={(e) => setMulti(e.target.checked)} />
+        Termijnfactuur (meerdere betalingen)
+      </label>
+    </div>
+  );
 }
